@@ -1,0 +1,9 @@
+{
+  "id": "voxvault-bridge",
+  "name": "VoxVault Local ASR Bridge",
+  "version": "3.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Zero-idle, 100% local real-time AI voice transcription, speaker diarization & adaptive domain glossary plugin for Obsidian on Apple Silicon.",
+  "author": "VoxVault Contributors",
+  "isDesktopOnly": true
+}

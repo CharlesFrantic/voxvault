@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.voxvault.daemon</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.voxvault/venv/bin/python</string>
+    <string>-m</string>
+    <string>voxvault.main</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>VOXVAULT_CONFIG</key>
+    <string>__HOME__/.voxvault/config.yaml</string>
+    <key>NO_PROXY</key>
+    <string>127.0.0.1,localhost</string>
+    <key>HF_HUB_OFFLINE</key>
+    <string>1</string>
+    <key>TRANSFORMERS_OFFLINE</key>
+    <string>1</string>
+  </dict>
+
+  <!-- Zero-idle architecture: never auto-start at login, never auto-respawn on graceful exit -->
+  <key>RunAtLoad</key>
+  <false/>
+  <key>KeepAlive</key>
+  <false/>
+
+  <key>StandardOutPath</key>
+  <string>__HOME__/.voxvault/logs/daemon.stdout.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.voxvault/logs/daemon.stderr.log</string>
+</dict>
+</plist>

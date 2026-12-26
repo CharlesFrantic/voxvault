@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Node / Obsidian plugin dev deps (prebuilt main.js IS intentionally tracked for zero-Node installs)
+obsidian-plugin/node_modules/
+obsidian-plugin/data.json
+
+# Runtime & user data (never commit)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.flac
+*.wav
+*.npy
+*.log

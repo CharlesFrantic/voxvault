@@ -1,0 +1,16 @@
+{
+  "name": "obsidian-voxvault-bridge",
+  "version": "3.1.0",
+  "description": "Zero-idle 100% local real-time ASR, speaker diarization & adaptive domain lexicon bridge for Obsidian",
+  "main": "main.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0",
+    "obsidian": "latest",
+    "typescript": "^5.6.0"
+  }
+}

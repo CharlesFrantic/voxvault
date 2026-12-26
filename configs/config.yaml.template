@@ -1,0 +1,102 @@
+# VoxVault v3.1 Configuration
+# Installed to ~/.voxvault/config.yaml
+
+server:
+  host: "127.0.0.1"
+  port: 18765
+  launch_menubar: true
+
+lifecycle:
+  idle_auto_shutdown_minutes: 15        # Auto-exit to 0 MB after 15 min idle
+  unload_refiner_immediately: true      # Reclaim ~4.8 GB immediately on stop
+  single_flight_gpu_queue: true         # Serialized Metal GPU queue
+  clear_mlx_cache_every_n_batches: 5    # Periodic MLX cache cleanup
+
+audio:
+  default_mode: "dual_track"            # dual_track (mic + system audio) | mic_only
+  sample_rate: 16000
+  ring_buffer_seconds: 30
+  system_tap_binary: "~/.voxvault/bin/voxvault-audio-tap"
+  fallback_virtual_device: "BlackHole 2ch"
+  silence_watchdog_sec: 180
+  archive_flac: true
+
+vad:
+  engine: "silero_onnx"
+  model_path: "~/.voxvault/models/silero_vad.onnx"
+  threshold: 0.45
+  min_speech_ms: 350
+  min_silence_ms: 650
+  max_utterance_sec: 12.0
+  pre_speech_pad_ms: 250
+
+diarization:
+  enabled: true
+  engine: "campp_onnx"
+  model_path: "~/.voxvault/models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx"
+  my_voiceprint_path: "~/.voxvault/my_voiceprint.npy"
+  my_voice_cosine_threshold: 0.72
+  cluster_cosine_threshold: 0.58
+  min_segment_sec_for_new_spk: 1.2
+  post_session_spectral_recluster: true
+
+asr:
+  model: "mlx-community/Qwen3-ASR-1.7B-6bit"
+  fallback_model: "mlx-community/Qwen3-ASR-1.7B-8bit"
+  language: "Chinese"
+  max_context_hotwords: 120
+  unload_idle_minutes: 15
+
+local_refiner:                          # 100% local on-device smoothing (never sent to cloud)
+  enabled: true
+  model: "mlx-community/Qwen3-8B-4bit"
+  low_battery_fallback: "mlx-community/Qwen3-4B-8bit"
+  enable_thinking: false
+  temperature: 0.0
+  diff_only_protocol: true
+  quantized_prefix_kv_cache: "q8"
+  fast_path_logprob_threshold: -0.18
+  context_window_utterances: 8
+  power_adaptive:
+    ac_batch_utterances: 3
+    ac_batch_interval_sec: 15
+    battery_batch_utterances: 6
+    battery_batch_interval_sec: 30
+    low_battery_pause_pct: 20
+  fidelity_guard:
+    enforce_number_conservation: true
+    min_length_ratio: 0.65
+    max_length_ratio: 1.18
+
+lexicon_forge:                          # Offline adaptive glossary builder (local_8b | lan_llm | cloud)
+  corpus_roots:
+    - "~/Documents"
+  include_extensions: [".md", ".pdf", ".docx", ".html", ".txt"]
+  exclude_dirs: [".venv", "venv", "node_modules", ".git", "__pycache__", "_archive", "_backup", "site-packages", "logs", "data", ".obsidian"]
+  pdf_max_pages_per_file: 15
+  max_files_per_refresh: 250
+  time_decay_half_life_days: 90
+  default_provider: "local_8b"          # local_8b (zero-config offline) | lan_llm | cloud
+  providers:
+    lan_llm:
+      base_url: "http://127.0.0.1:11434/v1"   # Ollama / vLLM / LM Studio OpenAI-compatible endpoint
+      api_key_env: "LAN_LLM_API_KEY"
+      model: "qwen3:32b"
+      timeout_sec: 45.0
+    cloud:
+      base_url: "https://api.deepseek.com/v1" # Any OpenAI-compatible API
+      api_key_env: "LEXICON_CLOUD_API_KEY"
+      model: "deepseek-chat"
+      timeout_sec: 60.0
+    local_8b:
+      model: "mlx-community/Qwen3-8B-4bit"
+  output_report_dir: "~/.voxvault/reports"
+
+writer:
+  mode: "companion_embed"
+  coalesce_flush_sec: 2.5
+  onedrive_safe_write: true
+
+safety:
+  prevent_sleep: true
+  stop_double_press_window_sec: 3.0

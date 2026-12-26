@@ -1,0 +1,73 @@
+# Human-protected pinned terms & homophone fixes (never overwritten by automatic refreshes)
+# Edit this file at ~/.voxvault/glossary_pinned.yaml to customize for your field or courses.
+
+pinned_global_terms:
+  - "API"
+  - "SLA"
+  - "MVP"
+  - "OKR"
+  - "KPI"
+  - "ROI"
+  - "A/B测试"
+  - "Benchmark"
+  - "Obsidian"
+  - "Markdown"
+
+pinned_sector_packs:
+  软件研发与AI:
+    - "Kubernetes"
+    - "Docker"
+    - "FastAPI"
+    - "WebSocket"
+    - "GraphQL"
+    - "RAG"
+    - "Transformer"
+    - "KV-Cache"
+    - "PagedAttention"
+    - "P99延迟"
+    - "ONNX"
+    - "Apple Silicon"
+    - "MLX"
+  学术课程与科研:
+    - "梯度下降"
+    - "贝叶斯推断"
+    - "注意力机制"
+    - "泊松分布"
+    - "双盲实验"
+    - "显著性检验"
+    - "交叉熵"
+    - "反向传播"
+  产品运营与商业:
+    - "次日留存率"
+    - "转化漏斗"
+    - "冷启动"
+    - "用户访谈"
+    - "NPS"
+    - "北极星指标"
+    - "全量发布"
+    - "灰度放量"
+  法务与医疗健康:
+    - "知识产权"
+    - "合规审查"
+    - "排他条款"
+    - "临床路径"
+    - "知情同意"
+    - "保密协议"
+
+confusion_pairs:
+  "库伯内蒂斯": "Kubernetes"
+  "拉格": "RAG"
+  "维伯索克特": "WebSocket"
+  "法斯特API": "FastAPI"
+  "派森": "Python"
+  "泰普斯克里普特": "TypeScript"
+  "克劳德": "Claude"
+  "吉特哈布": "GitHub"
+
+blocked_terms:
+  - "问题"
+  - "内容"
+  - "时间"
+  - "数据"
+  - "分析"
+  - "报告"

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voxvault"
+version = "3.1.0"
+description = "Zero-idle, 100% local real-time ASR, speaker diarization, faithful text smoothing & adaptive domain lexicon engine for Obsidian on Apple Silicon"
+requires-python = ">=3.11"
+dependencies = [
+  "mlx-audio",
+  "mlx-lm",
+  "sherpa-onnx",
+  "fastapi",
+  "uvicorn[standard]",
+  "httpx[socks]",
+  "socksio",
+  "sounddevice",
+  "soundfile",
+  "numpy",
+  "pyyaml",
+  "pymupdf",
+  "trafilatura",
+  "python-docx",
+  "pyahocorasick",
+  "scikit-learn",
+  "rumps",
+  "onnxruntime",
+]
+
+[project.scripts]
+voxvault = "voxvault.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

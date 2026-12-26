@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxVault v3.1（通用版）— Obsidian 零常驻、100% 本机多说话人实时 AI 转录与专业词库系统 · 架构部署与操作手册</title>
+  <style>
+    :root {
+      /* Claude Editorial Light Palette */
+      --bg-page: #FAF9F5;
+      --bg-sidebar: #F4F2EC;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F3F1EA;
+      --bg-code: #F6F4EE;
+      --bg-code-header: #ECE9E0;
+
+      --ink-primary: #191918;
+      --ink-secondary: #4D4B45;
+      --ink-muted: #7C786E;
+      --ink-faint: #A39F94;
+
+      --border: #E5E2D9;
+      --border-strong: #D4D0C4;
+
+      --accent: #D97757;
+      --accent-hover: #C26142;
+      --accent-soft: #FBF1EC;
+      --accent-border: #F0D2C4;
+
+      --sage: #2C6E52;
+      --sage-soft: #EEF6F2;
+      --sage-border: #C6E2D5;
+
+      --slate: #355E84;
+      --slate-soft: #EFF4F9;
+      --slate-border: #C8DBEC;
+
+      --amber: #A66614;
+      --amber-soft: #FDF6E8;
+      --amber-border: #EDD7AD;
+
+      --crimson: #B23B3B;
+      --crimson-soft: #FCEFEF;
+      --crimson-border: #EFC9C9;
+
+      --plum: #6B467C;
+      --plum-soft: #F6F1F9;
+      --plum-border: #DECDE6;
+
+      --shadow-xs: 0 1px 2px rgba(25, 25, 24, 0.04);
+      --shadow-sm: 0 2px 8px rgba(25, 25, 24, 0.05);
+      --shadow-md: 0 6px 20px rgba(25, 25, 24, 0.06);
+
+      --font-serif: "Noto Serif SC", "Songti SC", "STSong", "Georgia", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", Menlo, Consolas, monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --sidebar-w: 278px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      overflow-y: auto;
+      padding: 20px 16px 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 15px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .brand-mark {
+      width: 34px; height: 34px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 17px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(217, 119, 87, 0.28);
+    }
+
+    .brand-text .name { font-family: var(--font-serif); font-weight: 700; font-size: 15.5px; color: var(--ink-primary); line-height: 1.2; }
+    .brand-text .sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+    .nav-group-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      padding: 9px 10px 4px;
+    }
+
+    .toc-list { list-style: none; margin: 0; padding: 0; }
+    .toc-list li { margin: 1.5px 0; }
+
+    .toc-list a {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      padding: 6px 9px;
+      border-radius: var(--radius-sm);
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 1.38;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc-list a .num { font-family: var(--font-mono); font-size: 10.8px; color: var(--ink-faint); flex-shrink: 0; }
+    .toc-list a:hover { background: rgba(25, 25, 24, 0.045); color: var(--ink-primary); }
+    .toc-list a.active { background: var(--accent-soft); color: var(--accent-hover); font-weight: 600; }
+    .toc-list a.active .num { color: var(--accent); }
+
+    .badge-new {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--accent-soft);
+      color: var(--accent-hover);
+      border: 1px solid var(--accent-border);
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 13px 10px 0;
+      border-top: 1px solid var(--border);
+      font-size: 11.8px;
+      color: var(--ink-muted);
+    }
+
+    .sidebar-footer .pill-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .mini-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6.5px;
+      border-radius: 99px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--ink-secondary);
+    }
+
+    /* Mobile topbar */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0; z-index: 50;
+      background: rgba(250, 249, 245, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .menu-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      border-radius: var(--radius-sm);
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Main Content */
+    .main { margin-left: var(--sidebar-w); flex: 1; min-width: 0; padding: 36px 44px 96px; }
+    .container { max-width: 980px; margin: 0 auto; }
+
+    /* Hero */
+    .hero { padding: 4px 0 30px; border-bottom: 1px solid var(--border); margin-bottom: 38px; }
+    .eyebrow-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-hover);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .eyebrow.sage { background: var(--sage-soft); border-color: var(--sage-border); color: var(--sage); }
+    .eyebrow.slate { background: var(--slate-soft); border-color: var(--slate-border); color: var(--slate); }
+    .eyebrow .dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: currentColor; }
+
+    .hero h1 {
+      font-family: var(--font-serif);
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      margin: 0 0 14px;
+      color: var(--ink-primary);
+    }
+
+    .hero .subtitle {
+      font-size: 15.8px;
+      color: var(--ink-secondary);
+      line-height: 1.72;
+      margin: 0 0 22px;
+      max-width: 880px;
+    }
+
+    .meta-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .meta-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      box-shadow: var(--shadow-xs);
+    }
+    .meta-card .k { font-size: 11.2px; color: var(--ink-muted); margin-bottom: 4px; }
+    .meta-card .v { font-size: 13.8px; font-weight: 600; color: var(--ink-primary); line-height: 1.35; }
+    .meta-card .v small { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-muted); margin-top: 3px; }
+
+    /* Sections & Typography */
+    section.doc-section { margin-bottom: 56px; scroll-margin-top: 24px; }
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-num {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    h2 { font-family: var(--font-serif); font-size: 23.5px; font-weight: 700; margin: 0; color: var(--ink-primary); letter-spacing: -0.01em; }
+    h3 { font-family: var(--font-serif); font-size: 17.8px; font-weight: 700; margin: 26px 0 11px; color: var(--ink-primary); }
+    h4 { font-size: 15px; font-weight: 600; margin: 16px 0 7px; color: var(--ink-primary); }
+    p { margin: 0 0 13px; color: var(--ink-secondary); }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--ink-secondary); }
+    li { margin-bottom: 7px; }
+    li strong { color: var(--ink-primary); }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1.5px 5.5px;
+      border-radius: 5px;
+      color: #8F3E23;
+    }
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      font-weight: 600;
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 2px 6.5px;
+      color: var(--ink-primary);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.04);
+      white-space: nowrap;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius-md);
+      padding: 15px 18px;
+      margin: 16px 0 22px;
+      border: 1px solid;
+      display: flex;
+      gap: 13px;
+      align-items: flex-start;
+    }
+    .callout-icon { font-size: 17px; line-height: 1.4; flex-shrink: 0; margin-top: 1px; }
+    .callout-body { flex: 1; min-width: 0; }
+    .callout-title { font-weight: 600; font-size: 14.5px; margin-bottom: 4px; color: var(--ink-primary); }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    .callout.terracotta { background: var(--accent-soft); border-color: var(--accent-border); }
+    .callout.sage { background: var(--sage-soft); border-color: var(--sage-border); }
+    .callout.slate { background: var(--slate-soft); border-color: var(--slate-border); }
+    .callout.amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .callout.crimson { background: var(--crimson-soft); border-color: var(--crimson-border); }
+    .callout.plum { background: var(--plum-soft); border-color: var(--plum-border); }
+
+    /* Cards & Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 16px 0 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0 22px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 17px 19px;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .card-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-bottom: 9px; }
+    .tag-accent { background: var(--accent-soft); color: var(--accent-hover); border: 1px solid var(--accent-border); }
+    .tag-sage { background: var(--sage-soft); color: var(--sage); border: 1px solid var(--sage-border); }
+    .tag-slate { background: var(--slate-soft); color: var(--slate); border: 1px solid var(--slate-border); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .tag-crimson { background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border); }
+    .tag-plum { background: var(--plum-soft); color: var(--plum); border: 1px solid var(--plum-border); }
+
+    .card h4 { margin: 0 0 7px; font-size: 15px; }
+    .card p { font-size: 13.6px; line-height: 1.65; margin-bottom: 8px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    /* KPI Efficiency Strip */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 22px; }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      text-align: left;
+    }
+    .kpi-val { font-family: var(--font-serif); font-size: 24px; font-weight: 700; color: var(--accent-hover); line-height: 1.2; }
+    .kpi-val.sage { color: var(--sage); }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--ink-primary); margin-top: 5px; }
+    .kpi-sub { font-size: 11.2px; color: var(--ink-muted); margin-top: 2px; line-height: 1.4; }
+
+    /* Diff showcase */
+    .diff-box { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0 22px; }
+    .diff-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 15px 17px; font-size: 13.5px; line-height: 1.7; }
+    .diff-card.bad { border-color: var(--crimson-border); background: #FFFDFD; }
+    .diff-card.good { border-color: var(--sage-border); background: #FCFDFC; }
+    .del-mark { background: #FBE4E4; color: #A62E2E; text-decoration: line-through; padding: 0 3px; border-radius: 3px; }
+    .add-mark { background: #DFF2E8; color: #1E5A3F; font-weight: 600; padding: 0 3px; border-radius: 3px; }
+
+    /* Diagram Container */
+    .diagram-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 16px 13px;
+      margin: 18px 0 24px;
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+    .diagram-caption { font-size: 12.2px; color: var(--ink-muted); text-align: center; margin-top: 9px; }
+    .diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      margin: 15px 0 22px;
+      box-shadow: var(--shadow-xs);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.4px; }
+    th { text-align: left; background: var(--bg-subtle); color: var(--ink-primary); font-weight: 600; padding: 10px 13px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 10px 13px; border-bottom: 1px solid var(--border); color: var(--ink-secondary); vertical-align: top; line-height: 1.6; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #FDFCF9; }
+    tr.highlight-row td { background: #FBF6F1; }
+
+    /* Code Blocks */
+    .code-block { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; margin: 15px 0 22px; background: var(--bg-code); box-shadow: var(--shadow-xs); }
+    .code-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px; background: var(--bg-code-header); border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--ink-secondary); font-family: var(--font-mono);
+    }
+    .copy-btn {
+      background: var(--bg-card); border: 1px solid var(--border-strong); color: var(--ink-secondary);
+      font-size: 11.5px; font-family: var(--font-sans); padding: 3px 10px; border-radius: 5px; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent-hover); }
+    .copy-btn.copied { background: var(--sage-soft); border-color: var(--sage-border); color: var(--sage); }
+    .code-block pre { margin: 0; padding: 15px 17px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.3px; line-height: 1.6; color: var(--ink-primary); }
+    .code-block pre code { background: none; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+    /* Tabs */
+    .tabs { margin: 16px 0 24px; }
+    .tab-bar { display: flex; gap: 5px; border-bottom: 1px solid var(--border); margin-bottom: 15px; flex-wrap: wrap; }
+    .tab-btn {
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      padding: 8.5px 13px; font-size: 13.3px; font-weight: 500; color: var(--ink-muted); cursor: pointer; margin-bottom: -1px;
+    }
+    .tab-btn:hover { color: var(--ink-primary); }
+    .tab-btn.active { color: var(--accent-hover); border-bottom-color: var(--accent); font-weight: 600; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Stepper */
+    .step-list { position: relative; padding-left: 34px; margin: 18px 0 24px; }
+    .step-list::before { content: ""; position: absolute; left: 11px; top: 10px; bottom: 10px; width: 2px; background: var(--border); }
+    .step-item { position: relative; margin-bottom: 22px; }
+    .step-item:last-child { margin-bottom: 0; }
+    .step-badge {
+      position: absolute; left: -34px; top: 2px; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--bg-card); border: 2px solid var(--accent); color: var(--accent-hover);
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700; display: grid; place-items: center;
+    }
+    .step-title { font-weight: 600; font-size: 15.2px; color: var(--ink-primary); margin-bottom: 6px; }
+
+    /* Checklist */
+    .checklist-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 19px 21px; box-shadow: var(--shadow-xs); margin: 16px 0 24px; }
+    .checklist-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; flex-wrap: wrap; }
+    .progress-track { height: 8px; background: var(--bg-subtle); border-radius: 99px; overflow: hidden; margin-bottom: 15px; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #E6926F); border-radius: 99px; transition: width 0.25s ease; }
+    .check-item { display: flex; align-items: flex-start; gap: 11px; padding: 9px 8px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13.8px; }
+    .check-item:last-child { border-bottom: none; }
+    .check-item input[type="checkbox"] { margin-top: 4px; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .check-item.done .check-text { color: var(--ink-faint); text-decoration: line-through; }
+    .check-text strong { color: var(--ink-primary); }
+    .check-item.done .check-text strong { color: var(--ink-faint); }
+
+    /* Menubar Mockup */
+    .ui-mock { background: #EFECE3; border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: 13px 15px; margin: 15px 0 20px; }
+    .mac-menubar {
+      background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 13px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.2px; color: var(--ink-primary); box-shadow: var(--shadow-xs); flex-wrap: wrap; gap: 8px;
+    }
+    .rec-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: #FEF0EE; border: 1px solid #F3C4BE; color: #A62E2E;
+      padding: 2px 10px; border-radius: 99px; font-weight: 600; font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .pulse-dot { width: 7.5px; height: 7.5px; border-radius: 50%; background: #D93838; box-shadow: 0 0 0 3px rgba(217, 56, 56, 0.22); }
+    .meter-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+    .meter-bars span { width: 2.5px; background: var(--sage); border-radius: 1px; }
+
+    /* High-Fidelity Obsidian UI Mockup */
+    .obs-window {
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      margin: 18px 0 24px;
+      font-size: 13px;
+    }
+    .obs-titlebar {
+      background: #EFECE4;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+    .win-dots { display: inline-flex; gap: 6px; align-items: center; }
+    .win-dots i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .obs-body {
+      display: grid;
+      grid-template-columns: 42px 1fr 1.12fr;
+      min-height: 290px;
+    }
+    .obs-ribbon {
+      background: #F4F2EC;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0;
+      gap: 12px;
+      font-size: 15px;
+    }
+    .obs-ribbon .rb-active {
+      width: 28px; height: 28px; border-radius: 7px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border);
+      display: grid; place-items: center;
+    }
+    .obs-pane {
+      padding: 14px 16px;
+      border-right: 1px solid var(--border);
+      background: #FFFFFF;
+    }
+    .obs-pane:last-child { border-right: none; background: #FCFBF8; }
+    .obs-pane-tab {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .obs-note-h { font-family: var(--font-serif); font-size: 15.5px; font-weight: 700; color: var(--ink-primary); margin-bottom: 8px; }
+    .obs-embed-pill {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--accent);
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      color: var(--ink-secondary);
+    }
+    .utt-row { margin-bottom: 9px; line-height: 1.58; font-size: 12.6px; color: var(--ink-primary); }
+    .utt-ts { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); margin-right: 4px; }
+    .spk-tag {
+      display: inline-block; font-size: 11px; font-weight: 600; padding: 0.5px 6px;
+      border-radius: 4px; margin-right: 4px;
+    }
+    .spk-me { background: var(--sage-soft); color: var(--sage); border: 1px solid var(--sage-border); }
+    .spk-guest { background: var(--slate-soft); color: var(--slate); border: 1px solid var(--slate-border); }
+    .spk-q { background: var(--plum-soft); color: var(--plum); border: 1px solid var(--plum-border); }
+    .utt-mark {
+      background: var(--amber-soft); border: 1px solid var(--amber-border);
+      border-radius: 5px; padding: 4px 8px; font-size: 12px; color: var(--amber); margin: 8px 0;
+    }
+    .utt-draft { color: var(--ink-muted); font-style: italic; }
+    .obs-statusbar {
+      background: #F4F2EC;
+      border-top: 1px solid var(--border);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .scene-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 17px;
+      box-shadow: var(--shadow-xs);
+    }
+    .scene-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .scene-ico { font-size: 18px; }
+    .scene-card h4 { margin: 0; font-size: 14.8px; }
+    .scene-card p { font-size: 13.3px; margin: 0; line-height: 1.6; }
+
+    @media (max-width: 1040px) {
+      .obs-body { grid-template-columns: 1fr; }
+      .obs-ribbon { display: none; }
+      .obs-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    /* Footer */
+    .doc-footer {
+      margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: var(--ink-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+
+    @media (max-width: 1040px) {
+      .sidebar { transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: var(--shadow-md); }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-bar { display: flex; }
+      .main { margin-left: 0; padding: 22px 18px 72px; }
+      .meta-strip, .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3, .diff-box { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 25px; }
+    }
+
+    @media print {
+      .sidebar, .mobile-bar, .copy-btn { display: none !important; }
+      .main { margin-left: 0; padding: 0; }
+      body { background: #fff; }
+      .card, .diagram-box, .code-block { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-bar">
+    <strong style="font-family: var(--font-serif); font-size: 15px;">VoxVault v3.1 通用版 · 架构部署手册</strong>
+    <button class="menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰ 目录</button>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar TOC -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">V</div>
+        <div class="brand-text">
+          <div class="name">VoxVault v3.1</div>
+          <div class="sub">通用脱敏版 · 跨行业/学习皆适用</div>
+        </div>
+      </div>
+
+      <div class="nav-group-label">产品概览与顶层架构</div>
+      <ul class="toc-list">
+        <li><a href="#s0"><span class="num">00</span> 功能、特点、场景与界面示例 <span class="badge-new">必读</span></a></li>
+        <li><a href="#s1"><span class="num">01</span> 架构边界与极简资源预算</a></li>
+        <li><a href="#s2"><span class="num">02</span> 全景架构与零常驻按需自举</a></li>
+        <li><a href="#s3"><span class="num">03</span> Apple Silicon 100x 能效优化</a></li>
+      </ul>
+
+      <div class="nav-group-label">声纹、顺滑与词库引擎</div>
+      <ul class="toc-list">
+        <li><a href="#s4"><span class="num">04</span> 多说话人实时分离与角色标注 <span class="badge-new">v3</span></a></li>
+        <li><a href="#s5"><span class="num">05</span> 本机忠实顺滑与程序化护栏</a></li>
+        <li><a href="#s6"><span class="num">06</span> 自适应专业词库引擎</a></li>
+      </ul>
+
+      <div class="nav-group-label">整合、韧性与实施</div>
+      <ul class="toc-list">
+        <li><a href="#s7"><span class="num">07</span> Obsidian 整合与防误触工程</a></li>
+        <li><a href="#s8"><span class="num">08</span> 目录蓝图、API 与配置模板</a></li>
+        <li><a href="#s9"><span class="num">09</span> 从零部署实操与 12 项验收 <span class="badge-new">详版</span></a></li>
+        <li><a href="#s10"><span class="num">10</span> 日常使用 SOP 与排障速查</a></li>
+        <li><a href="#s11"><span class="num">11</span> 真机实测数据与 10 大避坑微调 <span class="badge-new">精华</span></a></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div><strong>M4 Max 36GB 实测适配</strong></div>
+        <div class="pill-row">
+          <span class="mini-pill">空闲 0 MB</span>
+          <span class="mini-pill">工作 ~6.3 GB</span>
+          <span class="mini-pill">CAM++ 声纹</span>
+          <span class="mini-pill">Diff-Only 8B</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Document -->
+    <main class="main">
+      <div class="container">
+
+        <!-- Hero -->
+        <header class="hero">
+          <div class="eyebrow-row">
+            <span class="eyebrow"><span class="dot"></span> 架构设计 · 完整部署 · 实测避坑 · 运维手册 v3.1（通用公开版）</span>
+            <span class="eyebrow sage"><span class="dot"></span> 已在 Apple Silicon 真机全栈跑通 · 空闲 0 进程 / 0 MB · 离线冷启 1.47s</span>
+            <span class="eyebrow slate"><span class="dot"></span> 适用于学习听课 / 技术评审 / 访谈会议 · 多说话人分离 + 自适应词库</span>
+          </div>
+          <h1>VoxVault v3.1：MacBook Pro × Obsidian 零常驻、100% 本机多说话人实时 AI 转录与专业词库系统部署手册</h1>
+          <p class="subtitle">
+            这是一份<strong>已在 Apple Silicon MacBook Pro 真机全栈开发、编译并实测验收</strong>的通用架构与落地部署手册，广泛适用于<strong>大学/网课听讲、技术与产品评审、用户访谈、商业咨询、团队周会及涉密离线办公</strong>等各类场景。系统实现：<strong>① 零后台常驻</strong>（日常 0 进程 / 0 MB，在 Obsidian 按 <kbd>⌘⌥⇧R</kbd> 1.5s 无感拉起、录音期独立存活防崩溃、停录自动优雅归零）；<strong>② 100% 本机离线闭环</strong>（<code>Qwen3-ASR-1.7B-6bit</code> + <code>3D-Speaker CAM++</code> 声纹分人 + <code>Qwen3-8B-4bit No-Think</code> 忠实顺滑，绝不篡改口述原意与数字）；<strong>③ 自适应专业词库引擎</strong>（0.6s 增量扫描本地课件/资料库、云/地双轨提纯、开录动态注入 120 词热词）。文末完整收录了<strong>真机实测基准与 10 项一线踩坑调优细节</strong>。
+          </p>
+
+          <div class="meta-strip">
+            <div class="meta-card">
+              <div class="k">实测冷启动耗时</div>
+              <div class="v" style="color:var(--sage);">ASR 1.47s · 8B 0.72s<small>纯离线 0 网络 · 日常闲置 0 MB</small></div>
+            </div>
+            <div class="meta-card">
+              <div class="k">工作态稳态内存</div>
+              <div class="v">~6.3 GB / 36 GB<small>16GB+ Apple Silicon 均可跑</small></div>
+            </div>
+            <div class="meta-card">
+              <div class="k">多说话人实时标注</div>
+              <div class="v">双轨 + CAM++ 声纹<small>实测 42.6ms/句 · 区分提问与主讲</small></div>
+            </div>
+            <div class="meta-card">
+              <div class="k">本地词库防火墙扫描</div>
+              <div class="v">0.625s 扫 3,635 篇<small>元数据指纹 · 屏蔽 4,771 代码文件</small></div>
+            </div>
+          </div>
+        </header>
+
+        <!-- ==================== SECTION 00 (OVERVIEW & UI SHOWCASE) ==================== -->
+        <section id="s0" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">00</span>
+            <h2>产品概览：功能、特点、收费方案对比、使用场景与界面示例</h2>
+          </div>
+
+          <p>
+            <strong>VoxVault</strong> 是一套专为 <strong>Apple Silicon MacBook Pro × Obsidian</strong> 用户打造的<strong>「零常驻、纯本机、后台不断录、多说话人分离、自适应专业词库」</strong>实时 AI 语音转录系统。它诞生的初衷非常简单：<strong>解决用输入法做会议、听课或访谈速记时“不敢切窗口、不能干别的、切屏就断录”的核心痛点</strong>，让你一边在电脑上自由查阅课件、写代码、看 PPT、回消息、记笔记，后台一边稳稳地把整场交流或课程高质量实时转写为干净的 Obsidian Markdown 逐字稿，并无缝交给任意 AI 助手生成结构化纪要或复习笔记。
+          </p>
+
+          <h3>0.1 核心功能与定位（它能做什么？）</h3>
+          <div class="grid-2">
+            <div class="card">
+              <span class="card-tag tag-accent">功能 1 · 真后台零焦点实时转录</span>
+              <h4>任意切屏、切笔记、甚至关闭 Obsidian 均不断录</h4>
+              <p>彻底摆脱传统输入法（如豆包输入法/系统听写）对当前光标焦点的绑定。在 Obsidian 按 <kbd>⌘⌥⇧R</kbd> 启动后，你可以立刻切去浏览器查文献、看 PPT/PDF、在 IDE 写代码或微信回消息，甚至误关 Obsidian，后台独立引擎依然毫秒级持续转录并落盘至锁定的笔记。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-sage">功能 2 · 100% 本机离线「类豆包」忠实顺滑</span>
+              <h4>去语气词与口误、修同音错字，绝不篡改口述原意</h4>
+              <p>本机 <code>Qwen3-ASR-1.7B</code> 实时出字后，由本机 <code>Qwen3-8B (No-Think)</code> 结合上下文去除“呃、啊、那个”和结巴重复、修正专业术语同音错字，并经<strong>代码级数字守恒护栏</strong>硬校验——100% 保留发言人原始数字、区间与口语态度，杜绝 AI 擅自概括失真。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-slate">功能 3 · 多说话人实时分离与角色标注</span>
+              <h4>自动区分 [我方] / 提问人 / 主讲人（老师、嘉宾、同事）</h4>
+              <p>线上会议/网课通过 macOS 原生系统音频直采实现物理分轨（免 BlackHole 驱动、不拉机器人入会）；线下课堂或圆桌讨论通过 35MB <code>3D-Speaker CAM++</code> 声纹 + 10 秒个人声纹锚点实时区分不同发言人，停录 2 秒全局谱聚类校准，改一行 YAML 真名即可全文一键替换。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-plum">功能 4 · 自适应专业词库引擎（Lexicon Forge）</span>
+              <h4>自动吃透你的本地资料库/课件，越用越懂你的专业</h4>
+              <p>支持按 <kbd>⌘⌥⇧G</kbd> 一键或每周定时增量扫描你的本地课件、技术文档、论文或项目资料目录（0.6s 扫数千文档），自动提纯各学科/行业术语与同音错字映射表；开录瞬间按当前笔记主题动态装配 120 词热词包注入 ASR，并支持“手动改错一次、终身自动记住”的反哺飞轮。</p>
+            </div>
+          </div>
+
+          <h3>0.2 核心特点与市面免费/收费方案横向对比（为什么选 VoxVault？）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>核心能力与成本维度</th>
+                  <th style="background:var(--accent-soft);color:var(--accent-hover);">VoxVault v3.1（本方案）</th>
+                  <th>豆包输入法 / 系统听写</th>
+                  <th>飞书妙记 / 通义听悟（主流云端）</th>
+                  <th>讯飞听见 / Otter.ai / Plaud（付费订阅）</th>
+                  <th>MacWhisper Pro 等本地工具</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-row">
+                  <td><strong>收费模式与时长限制</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 永久 ¥0 · 无限时长</strong><br><small style="color:var(--ink-muted);">无月费、无按时计费、无硬件绑售</small></td>
+                  <td>✓ 免费<br><small style="color:var(--ink-muted);">无会议导出与分人</small></td>
+                  <td>✗ 免费限额（约 300 分/月或日限）<br><strong>个人会员约 ¥50–69/月</strong>（¥600–800+/年）或按量 ¥0.6–1/时</td>
+                  <td>✗ <strong>订阅制 ¥98–198/月</strong>（年费 ¥800–2,400+）<br><small style="color:var(--ink-muted);">部分需另购 ¥1,000+ 硬件</small></td>
+                  <td>△ 基础版功能受限<br><strong>Pro 版买断 ~$30–60</strong>（¥220–450）</td>
+                </tr>
+                <tr>
+                  <td><strong>切窗口 / 多任务不中断</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 100% 后台独立存活</strong>（Obsidian 崩溃也不断）</td>
+                  <td>✗ 强绑定光标焦点，切窗即断或灌错字</td>
+                  <td>✓ 支持后台录音</td>
+                  <td>✓ 支持后台或硬件录音</td>
+                  <td>△ 部分支持，易丢焦点</td>
+                </tr>
+                <tr>
+                  <td><strong>隐私安全 &amp; 纯离线可用</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 实时链路 100% 本机闭环</strong>（飞行模式可用）</td>
+                  <td>✗ 语音必须上传云端</td>
+                  <td>✗ 音频与纪要全在云端</td>
+                  <td>✗ 音频与转写全在云端</td>
+                  <td>✓ 本地离线</td>
+                </tr>
+                <tr>
+                  <td><strong>中文专业词 &amp; 忠实顺滑</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 极高</strong>（Qwen3-ASR + 自适应词库 + 8B 护栏）</td>
+                  <td>✓ 极高（不支持自定义专业资料词库）</td>
+                  <td>✓ 极高（但易把口语过度改写概括）</td>
+                  <td>✓ 较好（自定义热词数量常受套餐限制）</td>
+                  <td>✗ 中文同音错字多、缺上下文顺滑</td>
+                </tr>
+                <tr>
+                  <td><strong>多说话人区分</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 物理双轨 + CAM++ 声纹 + 全局校准</strong></td>
+                  <td>✗ 完全不支持</td>
+                  <td>✓ 支持声纹分离</td>
+                  <td>✓ 支持声纹分离</td>
+                  <td>△ 多数较慢或需额外配置</td>
+                </tr>
+                <tr>
+                  <td><strong>Obsidian 与 AI 闭环</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 原生伴生分屏 + 重点标记 + 0 冲突直出 MD</strong></td>
+                  <td>△ 边写边录会抢光标</td>
+                  <td>✗ 需手动导出粘贴</td>
+                  <td>✗ 需手动导出或配 Webhook</td>
+                  <td>△ 手动导出导入为主</td>
+                </tr>
+                <tr>
+                  <td><strong>平时系统资源占用</strong></td>
+                  <td style="background:#FFFDFB;"><strong style="color:var(--sage);">✓ 零后台常驻（闲置 0 进程 / 0 MB）</strong></td>
+                  <td>常驻输入法进程</td>
+                  <td>浏览器 / 客户端常驻</td>
+                  <td>客户端 / 硬件同步</td>
+                  <td>常驻菜单栏占用显存</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout terracotta">
+            <div class="callout-icon">💰</div>
+            <div class="callout-body">
+              <div class="callout-title">长期使用成本速算（以每周听课 / 开会 / 访谈 10 小时、年约 500 小时计）</div>
+              <p>使用主流云端付费会员或商业转写订阅方案，年支出通常在 <strong>¥600 – ¥2,400/年</strong>（三年累计 ¥1,800 – ¥7,200，若叠加密集听课或录音硬件更高），且音频需持续上传第三方云端服务器；而 <strong>VoxVault</strong> 充分利用 Apple Silicon Mac 已有的统一内存与 GPU，<strong>一次性部署后永久 ¥0 边际成本、无限时长、全链路本地隐私可控</strong>。</p>
+            </div>
+          </div>
+
+          <h3>0.3 六大跨行业与学习使用场景</h3>
+          <div class="grid-3">
+            <div class="scene-card">
+              <div class="scene-head"><span class="scene-ico">🎓</span><h4>1. 大学听课 / 考研网课 / 学术讲座</h4></div>
+              <p>上大课、刷网课或听学术报告时按 <kbd>⌘⌥⇧R</kbd> 开录，自动区分 <code>[主讲·教授]</code> 与 <code>[提问同学]</code>；听到核心考点按 <kbd>⌘⌥⇧M</kbd> 盲标时间戳，课后一键交给 AI 生成复习大纲与知识点卡片。</p>
+            </div>
+            <div class="scene-card">
+              <div class="scene-head"><span class="scene-ico">💻</span><h4>2. 软件研发 / 技术架构评审 / 产品复盘</h4></div>
+              <p>原生双轨直采系统音频（无需拉 AI 机器人进腾讯/飞书/Zoom 会议室），精准识别 <code>Kubernetes</code>、<code>RAG</code>、<code>WebSocket</code>、<code>P99 延迟</code> 等中英混杂术语，完整留存技术决策依据。</p>
+            </div>
+            <div class="scene-card">
+              <div class="scene-head"><span class="scene-ico">🎙</span><h4>3. 用户访谈 / 商业咨询 / 媒体采编</h4></div>
+              <p>面对面或圆桌访谈时，10 秒个人声纹自动区分你的提问与多位受访者回答；防误触双按停止，确保两小时深度访谈绝不意外中断，100% 保留受访者原始口吻与数据。</p>
+            </div>
+            <div class="scene-card">
+              <div class="scene-head"><span class="scene-ico">📚</span><h4>4. 边听会边干活（真正解放 Mac）</h4></div>
+              <p>听课或开会同时在浏览器查论文、在 IDE 改代码、翻阅 PPT/PDF、回复消息、在 Obsidian 主笔记写思考——后台稳稳转录，全程零抢焦点、零卡顿、风扇静音。</p>
+            </div>
+            <div class="scene-card">
+              <div class="scene-head"><span class="scene-ico">🔒</span><h4>5. 涉密法务医疗会 / 高铁飞机无网办公</h4></div>
+              <p>涉及未公开商业机密、法务合规条款、医疗病例研讨或封闭会议室无 Wi-Fi 环境，实时 ASR + 声纹 + 8B 顺滑 100% 不出本机磁盘，零数据泄露风险，断网 1.5s 秒启照常用。</p>
+            </div>
+            <div class="scene-card" style="background:var(--accent-soft);border-color:var(--accent-border);">
+              <div class="scene-head"><span class="scene-ico">⚡</span><h4>6. AI 知识库上游 + 随用随开零负担</h4></div>
+              <p>结束 2 秒封版即得带时间戳、说话人真名与重点标记的标准 Markdown，无缝喂给任意 AI 工具出纪要；不用时电脑 <strong>0 进程 / 0 MB</strong>，重启电脑零运维，随手按键 1.5s 唤醒。</p>
+            </div>
+          </div>
+
+          <h3>0.4 真实工作界面示例（所见即所得）</h3>
+
+          <h4>界面示例 A：在 Obsidian 中按下 <kbd>⌘⌥⇧R</kbd> 后的自动双栏实录视图（以线上技术公开课为例）</h4>
+          <p>左侧保持你的主笔记与输入光标不动（自由记要点、列疑问），右侧自动分屏实时滚出带时间戳与发言人标签的伴生逐字稿，底部状态栏实时汇报时长、人数与字数：</p>
+
+          <div class="obs-window">
+            <div class="obs-titlebar">
+              <span class="win-dots"><i style="background:#EC6A5E"></i><i style="background:#F4BF4F"></i><i style="background:#61C554"></i></span>
+              <span>Obsidian — 个人学习与工作知识库（双栏零冲突实时转录中）</span>
+              <span style="font-family:var(--font-mono);font-size:11px;color:var(--accent-hover);">快捷键：⌘⌥⇧R 启 · ⌘⌥⇧M 标重点 · ⌘⌥⇧S×2 停</span>
+            </div>
+            <div class="obs-body">
+              <div class="obs-ribbon">
+                <span title="文件列表">📁</span>
+                <span title="搜索">🔍</span>
+                <span class="rb-active" title="VoxVault 后台实时转录控制">🎙</span>
+                <span title="刷新专业词库 (⌘⌥⇧G)">📖</span>
+              </div>
+              <div class="obs-pane">
+                <div class="obs-pane-tab">
+                  <span>📄 20261226_AI系统架构公开课笔记.md（你的主笔记）</span>
+                  <span style="color:var(--sage);">光标自由编辑中</span>
+                </div>
+                <div class="obs-note-h">AI 系统架构与大模型工程实践 — 课堂重点与疑问</div>
+                <div style="font-size:12.5px;color:var(--ink-secondary);line-height:1.65;">
+                  <div>• 核心考点：KV-Cache 显存占用与 Prefill / Decode 阶段瓶颈拆解</div>
+                  <div>• 疑问 1：RAG 检索链路如何把 P99 延迟稳定压到 50ms 以内？</div>
+                  <div>• 疑问 2：Kubernetes 弹性扩容时如何降低网关冷启动抖动（课后追问！）<span style="display:inline-block;width:2px;height:13px;background:var(--accent);vertical-align:middle;margin-left:2px;"></span></div>
+                </div>
+                <div class="obs-embed-pill">
+                  ## 实时语音逐字稿<br>
+                  ![[transcripts/20261226_1530_AI系统架构公开课笔记_逐字稿.md]]
+                </div>
+              </div>
+              <div class="obs-pane">
+                <div class="obs-pane-tab">
+                  <span>🎙 20261226_1530_AI系统架构公开课笔记_逐字稿.md</span>
+                  <span style="color:var(--crimson);font-family:var(--font-mono);">● 实时自动滚字</span>
+                </div>
+                <div class="utt-row">
+                  <span class="utt-ts">[15:30:24]</span><span class="spk-tag spk-me">我方</span>想请教一下老师，线上部署长上下文推理服务时，KV-Cache 显存膨胀通常怎么优化？
+                </div>
+                <div class="utt-row">
+                  <span class="utt-ts">[15:30:38]</span><span class="spk-tag spk-guest">主讲·李教授</span>工程上目前最常用的是 PagedAttention 分页管理，再配合 FP8 或 INT8 量化，显存占用能直接压下来 40% 左右。
+                </div>
+                <div class="utt-row">
+                  <span class="utt-ts">[15:31:05]</span><span class="spk-tag spk-guest">主讲·李教授</span>至于大家关心的 RAG 检索链路，我们在双路召回后加了重排裁剪，实测 P99 延迟从 120 毫秒压到了 35 到 45 毫秒。
+                </div>
+                <div class="utt-mark">🔖 <strong>[15:31:18] [重点标记]</strong> <em>（快捷键盲标：复习 PagedAttention 与 35–45ms 延迟优化）</em></div>
+                <div class="utt-row">
+                  <span class="utt-ts">[15:31:25]</span><span class="spk-tag spk-q">提问同学-1</span>追问一下老师，那在 Kubernetes 集群里做弹性扩缩容，FastAPI 网关层需要配多大的连接池？
+                </div>
+                <div class="utt-row utt-draft">
+                  <span class="utt-ts">[15:31:40]</span><span class="spk-tag spk-guest">主讲·李教授</span>(本机8B顺滑中…) 网关层建议按并发流式 WebSocket 数量来估算，冷启动可以通过预热镜像解决……
+                </div>
+              </div>
+            </div>
+            <div class="obs-statusbar">
+              <span>已命中领域词包：<strong>软件架构与 AI 课程 (118词)</strong> · 本地 8B 快通道跳过 58%</span>
+              <span class="rec-badge" style="padding:1px 9px;"><span class="pulse-dot"></span> REC 18:42 · 3人 · 1,842字（点击控制/休眠）</span>
+            </div>
+          </div>
+
+          <h4>界面示例 B：切换到浏览器 / PPT / 代码编辑器工作时的顶部菜单栏哨兵 &amp; 词库管理弹窗</h4>
+          <p>切出 Obsidian 后，屏幕右上角菜单栏持续显示红点、时长、人数、字数与实时音量电平条（若 3 分钟无声自动变黄告警）；随时按 <kbd>⌘⌥⇧G</kbd> 可预览本场热词并一键刷新词库：</p>
+
+          <div class="ui-mock">
+            <div class="mac-menubar">
+              <div style="display:flex;gap:14px;align-items:center;color:var(--ink-muted);">
+                <strong style="color:var(--ink-primary);"></strong>
+                <strong style="color:var(--ink-primary);">Keynote / 浏览器</strong><span>文件</span><span>编辑</span><span>显示</span><span>窗口</span>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;">
+                <span class="rec-badge">
+                  <span class="pulse-dot"></span>
+                  🔴 42:18 · 3人 · 3,412字
+                  <span class="meter-bars"><span style="height:4px"></span><span style="height:9px"></span><span style="height:11px"></span><span style="height:7px"></span><span style="height:5px"></span></span>
+                </span>
+                <span style="color:var(--ink-muted);font-size:12px;">Wi-Fi · 16:12</span>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+              <div class="card" style="padding:13px 15px;">
+                <div style="font-size:12px;font-weight:700;color:var(--ink-primary);margin-bottom:6px;">📋 菜单栏下拉控制（随引擎同生共灭）</div>
+                <div style="font-size:12px;color:var(--ink-secondary);line-height:1.85;font-family:var(--font-sans);">
+                  <div>• 状态：录制中 | 快通道 58% | 词库 144 词</div>
+                  <div>• ⏸ 暂停 / 恢复录音　·　🔖 插入重点标记</div>
+                  <div>• ⏹ 停止并封版（防误触二次确认）</div>
+                  <div>• 📚 立即增量刷新词库　·　⚪ 彻底休眠归零 (0 MB)</div>
+                </div>
+              </div>
+              <div class="card" style="padding:13px 15px;">
+                <div style="font-size:12px;font-weight:700;color:var(--plum);margin-bottom:6px;">📚 Obsidian 词库刷新面板（⌘⌥⇧G）</div>
+                <div style="font-size:12px;color:var(--ink-secondary);line-height:1.65;">
+                  <div>🎯 当前笔记命中：<strong>软件架构与 AI 课程</strong>（将注入 105 热词）</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;">
+                    <span class="mini-pill">Kubernetes</span><span class="mini-pill">KV-Cache</span><span class="mini-pill">PagedAttention</span><span class="mini-pill">RAG</span><span class="mini-pill">FastAPI</span><span class="mini-pill">WebSocket</span><span class="mini-pill">Transformer</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--ink-muted);">范围：[增量刷新 ▼]　引擎：[本机 8B / 局域网模型 / 云端 ▼]　<strong style="color:var(--accent-hover);">[🚀 立即刷新]</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 01 ==================== -->
+        <section id="s1" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">01</span>
+            <h2>架构边界与极简资源预算</h2>
+          </div>
+
+          <div class="grid-3">
+            <div class="card" style="border-color:var(--sage-border);background:#FCFDFC;">
+              <span class="card-tag tag-sage">边界 1 · 零后台常驻</span>
+              <h4>不录音时 0 进程、0 内存</h4>
+              <p>彻底取消 <code>launchd KeepAlive</code> 常驻后台。电脑重启后干干净净；需要听课、开会或访谈时直接在 Obsidian 按 <kbd>⌘⌥⇧R</kbd>、点图标或在终端 CLI 一键拉起，停录 15 分钟自动退场归零。</p>
+            </div>
+            <div class="card" style="border-color:var(--accent-border);background:#FFFDFB;">
+              <span class="card-tag tag-accent">边界 2 · 实时 100% 本机</span>
+              <h4>识别 + 分人 + 顺滑全离线</h4>
+              <p>VAD、声纹分离、<code>Qwen3-ASR-1.7B</code> 与 <code>Qwen3-8B (No-Think)</code> 100% 运行于本机 MacBook Pro，零云端依赖、隐私数据不出物理磁盘、严守口述原意绝不改写事实。</p>
+            </div>
+            <div class="card" style="border-color:var(--plum-border);background:#FCFBFD;">
+              <span class="card-tag tag-plum">边界 3 · 词库云/地双轨</span>
+              <h4>离线低频提纯自由切引擎</h4>
+              <p>从你的本地课件、文档或知识库目录增量抽取专业术语与同音映射表，按 <kbd>⌘⌥⇧G</kbd> 可任选云端模型、局域网自建服务（Ollama / vLLM）或本机 8B 执行刷新。</p>
+            </div>
+          </div>
+
+          <h3>1.1 M4 Max 36GB 极简内存与功耗预算（对比 v2.0 再瘦身 15%+）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>状态 / 模块</th>
+                  <th>硬件执行单元</th>
+                  <th>模型与规格</th>
+                  <th>内存占用</th>
+                  <th>动态功耗与生命周期</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-row">
+                  <td><strong>日常未录制态</strong></td>
+                  <td>无</td>
+                  <td>全部进程退出</td>
+                  <td><strong style="color:var(--sage);">0 MB</strong></td>
+                  <td><strong>0 W · 0 后台线程</strong>（重启开机零拖慢）</td>
+                </tr>
+                <tr>
+                  <td><strong>音频采集 + VAD</strong></td>
+                  <td>Apple E-Cores + ANE</td>
+                  <td>Swift ProcessTap + <code>Silero-VAD v5 (CoreML/ONNX)</code></td>
+                  <td>~55 MB</td>
+                  <td>&lt; 0.3 W；静音时彻底阻断 GPU 唤醒</td>
+                </tr>
+                <tr>
+                  <td><strong>实时多说话人声纹</strong></td>
+                  <td>Apple ANE / E-Cores</td>
+                  <td><code>3D-Speaker CAM++</code> (ONNX FP16/INT8)</td>
+                  <td>~35 MB</td>
+                  <td>&lt; 5 ms / 句；与 MLX GPU 零争抢</td>
+                </tr>
+                <tr>
+                  <td><strong>Stage 1 · 实时 ASR</strong></td>
+                  <td>Metal GPU（串行脉冲）</td>
+                  <td><code>Qwen3-ASR-1.7B-6bit</code> (MLX)</td>
+                  <td><strong>~1.4 GB</strong></td>
+                  <td>0.7s 冷启动；10s 语音仅需 ~0.6s 脉冲推理</td>
+                </tr>
+                <tr>
+                  <td><strong>Stage 2 · 忠实顺滑</strong></td>
+                  <td>Metal GPU（串行脉冲）</td>
+                  <td><code>Qwen3-8B-4bit</code> (No-Think + Diff-Only + 量化KV)</td>
+                  <td><strong>~4.8 GB</strong></td>
+                  <td>快通道跳过 50%+ 句子；停录 <strong>0 秒立即卸载</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>工作态稳态峰值合计</strong></td>
+                  <td>E-Core + ANE + Metal 协同</td>
+                  <td>全功能并发（含双轨声纹 + 词库 + WAL）</td>
+                  <td><strong>~6.3 GB / 36 GB</strong></td>
+                  <td>留足 <strong>~29.7 GB</strong> 供日常办公；停录 15min 归零</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 02 ==================== -->
+        <section id="s2" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">02</span>
+            <h2>全景系统架构与「零常驻按需自举」生命周期</h2>
+          </div>
+
+          <p>
+            本架构解决了一个极其关键的桌面端工程诉求：<strong>“平时不想挂后台常驻线程占用电量与内存，电脑重启后直接从 Obsidian（或终端 CLI）一键拉起，但录起来以后切屏甚至关掉 Obsidian 又绝不能中断。”</strong>
+          </p>
+
+          <div class="callout sage">
+            <div class="callout-icon">✦</div>
+            <div class="callout-body">
+              <div class="callout-title">最优 macOS 系统工程解：按需非驻留 LaunchAgent（<code>RunAtLoad=false, KeepAlive=false</code>）+ Obsidian 无感自举</div>
+              <p>
+                不要让 Obsidian 直接 <code>fork</code> 子进程（那样 Obsidian 退出或崩溃容易牵连子进程，且麦克风权限会混在 Obsidian 沙箱里）。
+                正确的 macOS 原生做法是：在系统里仅注册一张<strong>纯声明式、不自启、不常驻的 plist 蓝图</strong>（<code>RunAtLoad=false</code> + <code>KeepAlive=false</code>）。电脑开机后它什么都不跑（0 进程、0 MB）；当你在 Obsidian 按下 <kbd>⌘⌥⇧R</kbd>（或点状态栏开关 / 在终端运行 <code>voxvault up</code>）时，Obsidian 仅执行一行 <code>launchctl kickstart gui/$(id -u)/com.voxvault.daemon</code>：
+              </p>
+              <ul>
+                <li><strong>1.5 秒按需拉起</strong>：macOS 系统服务管理器立即把独立守护进程拉起来，<strong>天生脱离 Obsidian 进程树</strong>，且享有稳定独立的 macOS 麦克风与系统录音 TCC 权限！</li>
+                <li><strong>录音期绝对免疫</strong>：只要状态处于 <code>RECORDING</code> 或 <code>PAUSED</code>，守护进程锁定禁止退出——即便 Obsidian 崩溃或你误关 Obsidian，录音纹丝不动。</li>
+                <li><strong>停录后自动清场归零</strong>：双按 <kbd>⌘⌥⇧S</kbd> 封版归档后，<strong>立即卸载 4.8GB 顺滑模型</strong>；若 15 分钟内无新录制任务（或你在 Obsidian 点“彻底关闭引擎”），守护进程调用 <code>sys.exit(0)</code> 自我退场，因 <code>KeepAlive=false</code>，系统不会再拉起它——<strong>MacBook Pro 瞬间恢复 0 进程 / 0 MB！</strong></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- SVG Diagram 1: On-Demand Lifecycle Sequence -->
+          <div class="diagram-box">
+            <svg viewBox="0 0 920 285" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="零后台常驻按需自举与自动退场生命周期">
+              <defs>
+                <marker id="lc-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#D97757"/></marker>
+                <marker id="lc-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2C6E52"/></marker>
+                <marker id="lc-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C786E"/></marker>
+              </defs>
+              <rect x="0" y="0" width="920" height="285" rx="10" fill="#FAF9F5"/>
+
+              <!-- Phase 1: Reboot / Dormant -->
+              <rect x="18" y="34" width="160" height="190" rx="10" fill="#FFFFFF" stroke="#D4D0C4" stroke-width="1.4"/>
+              <rect x="18" y="34" width="160" height="32" rx="10" fill="#F3F1EA"/>
+              <text x="98" y="55" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#4D4B45">1. 开机 / 日常态</text>
+              <text x="98" y="96" text-anchor="middle" font-family="Georgia, serif" font-size="24" font-weight="700" fill="#2C6E52">0 MB</text>
+              <text x="98" y="118" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="11" font-weight="600" fill="#191918">0 个后台线程</text>
+              <text x="98" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#7C786E">RunAtLoad: false</text>
+              <text x="98" y="158" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#7C786E">KeepAlive: false</text>
+              <text x="98" y="190" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="10" fill="#7C786E">Obsidian 状态栏显示：</text>
+              <text x="98" y="207" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">⚪ 语音引擎休眠(点击唤醒)</text>
+
+              <line x1="178" y1="128" x2="210" y2="128" stroke="#D97757" stroke-width="1.8" marker-end="url(#lc-a)"/>
+
+              <!-- Phase 2: One-Click Wake -->
+              <rect x="212" y="34" width="196" height="190" rx="10" fill="#FFFFFF" stroke="#F0D2C4" stroke-width="1.5"/>
+              <rect x="212" y="34" width="196" height="32" rx="10" fill="#FBF1EC"/>
+              <text x="310" y="55" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#C26142">2. 一键按需自举 (1.5s)</text>
+              <text x="226" y="88" font-family="PingFang SC, sans-serif" font-size="10.8" font-weight="600" fill="#191918">三条等效唤醒入口：</text>
+              <text x="226" y="108" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">① Obsidian 按 ⌘⌥⇧R 无感直启</text>
+              <text x="226" y="126" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">② 点 Obsidian 侧边栏/状态栏</text>
+              <text x="226" y="144" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">③ 终端 / 自动化工具 voxvault up</text>
+              <rect x="224" y="158" width="172" height="52" rx="6" fill="#FAF9F5" stroke="#E5E2D9"/>
+              <text x="234" y="175" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#C26142">launchctl kickstart</text>
+              <text x="234" y="191" font-family="PingFang SC, sans-serif" font-size="9.8" fill="#4D4B45">由 macOS 拉起独立会话进程</text>
+              <text x="234" y="204" font-family="PingFang SC, sans-serif" font-size="9.5" fill="#2C6E52">PID 锁防双开 · 独立 TCC 权限</text>
+
+              <line x1="408" y1="128" x2="440" y2="128" stroke="#2C6E52" stroke-width="1.8" marker-end="url(#lc-s)"/>
+
+              <!-- Phase 3: Active Recording -->
+              <rect x="442" y="34" width="214" height="190" rx="10" fill="#FEF8F6" stroke="#D97757" stroke-width="1.8"/>
+              <rect x="442" y="34" width="214" height="32" rx="10" fill="#FEF0EE"/>
+              <text x="549" y="55" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#B23B3B">3. 独立存活录制 (~6.3GB)</text>
+              <text x="456" y="88" font-family="PingFang SC, sans-serif" font-size="10.8" font-weight="600" fill="#191918">彻底脱离 Obsidian 存活：</text>
+              <text x="456" y="108" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• 切浏览器/PPT/IDE 零干扰</text>
+              <text x="456" y="126" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• Obsidian 崩溃/关闭照常录</text>
+              <text x="456" y="144" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• 自动持 caffeinate -di 防休眠</text>
+              <text x="456" y="162" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• 锁定禁止自动退出（直到双按停）</text>
+              <rect x="456" y="176" width="186" height="34" rx="5" fill="#FFFFFF" stroke="#F0D2C4"/>
+              <text x="549" y="197" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="10.2" font-weight="600" fill="#C26142">按需顺滑 + 声纹分离 + WAL双写</text>
+
+              <line x1="656" y1="128" x2="688" y2="128" stroke="#7C786E" stroke-width="1.8" marker-end="url(#lc-g)"/>
+
+              <!-- Phase 4: Graceful Auto-Exit -->
+              <rect x="690" y="34" width="212" height="190" rx="10" fill="#FFFFFF" stroke="#C6E2D5" stroke-width="1.5"/>
+              <rect x="690" y="34" width="212" height="32" rx="10" fill="#EEF6F2"/>
+              <text x="796" y="55" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#2C6E52">4. 阶梯退场 → 归零 0 MB</text>
+              <text x="704" y="88" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#2C6E52">T + 0s (双按 ⌘⌥⇧S 封版后)</text>
+              <text x="704" y="106" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">→ 2s 全局声纹校准 + 立即卸载 8B</text>
+              <text x="704" y="122" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">→ 瞬间归还 4.8 GB，释放防休眠锁</text>
+              <text x="704" y="148" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="600" fill="#355E84">T + 15min (或手动点“关闭”)</text>
+              <text x="704" y="166" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">→ 卸载 ASR + 收起菜单栏图标</text>
+              <text x="704" y="182" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">→ 守护进程优雅 sys.exit(0)</text>
+              <text x="704" y="208" font-family="PingFang SC, sans-serif" font-size="10.8" font-weight="700" fill="#2C6E52">✓ 彻底回到 0 进程 · 0 MB 态</text>
+
+              <!-- Loop back arrow -->
+              <path d="M 796 224 L 796 258 L 98 258 L 98 228" fill="none" stroke="#2C6E52" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#lc-s)"/>
+              <text x="450" y="252" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#2C6E52">零常驻闭环：重启电脑后无需任何手动运维，下次在 Obsidian 按一下 ⌘⌥⇧R 自动再循环</text>
+            </svg>
+            <div class="diagram-caption">图 1 · 零后台常驻全生命周期：兼得「平时 0 进程 0 内存」与「录音期完全独立于 Obsidian 存活」两大矛盾诉求</div>
+          </div>
+
+          <!-- SVG Diagram 2: Updated 5-Layer Architecture -->
+          <div class="diagram-box">
+            <svg viewBox="0 0 920 555" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VoxVault v3.0 五层全景架构图">
+              <defs>
+                <marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C786E"/></marker>
+                <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#D97757"/></marker>
+                <marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2C6E52"/></marker>
+                <marker id="ar4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6B467C"/></marker>
+              </defs>
+              <rect x="0" y="0" width="920" height="555" rx="10" fill="#FAF9F5"/>
+
+              <!-- Layer 1 -->
+              <rect x="18" y="14" width="884" height="88" rx="10" fill="#FFFFFF" stroke="#E5E2D9" stroke-width="1.2"/>
+              <text x="34" y="34" font-family="PingFang SC, sans-serif" font-size="11.2" font-weight="700" fill="#D97757">LAYER 1 · 触发与控制面（Obsidian 一键自举唤醒 / CLI 唤醒 / 菜单栏指示器）</text>
+              <rect x="34" y="44" width="330" height="48" rx="7" fill="#FBF1EC" stroke="#F0D2C4"/>
+              <text x="46" y="63" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#191918">Obsidian Bridge 插件（含一键启停开关）</text>
+              <text x="46" y="80" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">⌘⌥⇧R 无感唤醒+录 · ⌘⌥⇧S×2 停 · ⌘⌥⇧G 刷词库</text>
+              <rect x="378" y="44" width="234" height="48" rx="7" fill="#EFF4F9" stroke="#C8DBEC"/>
+              <text x="390" y="63" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#191918">CLI 终端 / 自动化脚本入口</text>
+              <text x="390" y="80" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#4D4B45">voxvault up / down / status</text>
+              <rect x="626" y="44" width="260" height="48" rx="7" fill="#F3F1EA" stroke="#DDD9CE"/>
+              <text x="638" y="63" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#191918">随启随灭的菜单栏哨兵</text>
+              <text x="638" y="80" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">仅工作态显示 🔴 计时/电平/说话人</text>
+
+              <line x1="198" y1="92" x2="198" y2="128" stroke="#D97757" stroke-width="1.5" marker-end="url(#ar2)" marker-start="url(#ar2)"/>
+              <text x="208" y="114" font-family="JetBrains Mono, monospace" font-size="10" fill="#C26142">launchctl kickstart (冷启) + 127.0.0.1:18765 HTTP/SSE</text>
+
+              <!-- Layer 2: Heterogeneous Hardware Local Daemon -->
+              <rect x="18" y="130" width="884" height="218" rx="10" fill="#FFFFFF" stroke="#C6E2D5" stroke-width="1.6"/>
+              <text x="34" y="150" font-family="PingFang SC, sans-serif" font-size="11.2" font-weight="700" fill="#2C6E52">LAYER 2 · VoxVault 异构高效纯本机引擎（E-Core/ANE 低功耗前台 + Metal GPU 串行脉冲队列）</text>
+
+              <!-- E-Core / ANE Band -->
+              <rect x="34" y="160" width="852" height="62" rx="7" fill="#EFF4F9" stroke="#C8DBEC"/>
+              <text x="46" y="177" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#355E84">E-CORES + ANE 极低功耗域 (&lt;0.3W · 零 GPU 占用)</text>
+              <rect x="46" y="184" width="225" height="30" rx="5" fill="#FFFFFF" stroke="#C8DBEC"/>
+              <text x="56" y="203" font-family="PingFang SC, sans-serif" font-size="10.6" fill="#191918">🎙 双轨环形缓冲 (麦[我方]+Tap[对方])</text>
+              <line x1="271" y1="199" x2="293" y2="199" stroke="#355E84" stroke-width="1.3" marker-end="url(#ar1)"/>
+              <rect x="295" y="184" width="190" height="30" rx="5" fill="#FFFFFF" stroke="#C8DBEC"/>
+              <text x="305" y="203" font-family="PingFang SC, sans-serif" font-size="10.6" fill="#191918">Silero-VAD v5 (静音阻断)</text>
+              <line x1="485" y1="199" x2="507" y2="199" stroke="#355E84" stroke-width="1.3" marker-end="url(#ar1)"/>
+              <rect x="509" y="184" width="365" height="30" rx="5" fill="#FFFFFF" stroke="#C8DBEC"/>
+              <text x="519" y="203" font-family="PingFang SC, sans-serif" font-size="10.6" font-weight="600" fill="#355E84">CAM++ 声纹嵌入 (35MB, &lt;5ms) + 10秒本人声纹比对 → 实时标人</text>
+
+              <!-- Metal GPU Band -->
+              <rect x="34" y="232" width="852" height="104" rx="7" fill="#FAF7F2" stroke="#F0D2C4"/>
+              <text x="46" y="249" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#C26142">METAL GPU 单队列脉冲推理域（Single-Flight 串行调度 · 每 5 批 mx.clear_cache()）</text>
+
+              <rect x="46" y="258" width="218" height="66" rx="6" fill="#EEF6F2" stroke="#C6E2D5"/>
+              <text x="56" y="276" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#2C6E52">Qwen3-ASR-1.7B-6bit</text>
+              <text x="56" y="293" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">~1.4GB · 动态 120 词偏置</text>
+              <text x="56" y="310" font-family="PingFang SC, sans-serif" font-size="10" fill="#7C786E">输出：文本 + 置信度 logprob</text>
+
+              <line x1="264" y1="291" x2="286" y2="291" stroke="#D97757" stroke-width="1.5" marker-end="url(#ar2)"/>
+
+              <rect x="288" y="258" width="182" height="66" rx="6" fill="#FDF6E8" stroke="#EDD7AD"/>
+              <text x="298" y="276" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#A66614">⚡ 前置规则快通道</text>
+              <text x="298" y="293" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">高置信+无赘词+无混淆词</text>
+              <text x="298" y="310" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#2C6E52">→ 50%+ 句子 0.1ms 跳过 8B</text>
+
+              <line x1="470" y1="291" x2="492" y2="291" stroke="#D97757" stroke-width="1.5" marker-end="url(#ar2)"/>
+
+              <rect x="494" y="258" width="234" height="66" rx="6" fill="#FBF1EC" stroke="#F0D2C4"/>
+              <text x="504" y="276" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#C26142">Qwen3-8B-4bit No-Think</text>
+              <text x="504" y="293" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">Diff-Only 省 70% Token · 前缀KV</text>
+              <text x="504" y="310" font-family="PingFang SC, sans-serif" font-size="10" fill="#A66614">🛡 数字守恒 + 长度熔断护栏</text>
+
+              <line x1="728" y1="291" x2="748" y2="291" stroke="#2C6E52" stroke-width="1.5" marker-end="url(#ar3)"/>
+
+              <rect x="750" y="258" width="124" height="66" rx="6" fill="#FFFFFF" stroke="#C6E2D5"/>
+              <text x="760" y="276" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#2C6E52">原子写入器</text>
+              <text x="760" y="293" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">2.5s 节流落盘</text>
+              <text x="760" y="310" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">OneDrive 防冲突</text>
+
+              <!-- Layer 3: Lexicon Forge -->
+              <rect x="18" y="366" width="884" height="82" rx="10" fill="#FFFFFF" stroke="#DECDE6" stroke-width="1.4"/>
+              <text x="34" y="386" font-family="PingFang SC, sans-serif" font-size="11.2" font-weight="700" fill="#6B467C">LAYER 3 · 自适应专业词库引擎 (Lexicon Forge · 离线低频 · ⌘⌥⇧G 一键刷新 / 每周定时增量)</text>
+              <text x="34" y="408" font-family="PingFang SC, sans-serif" font-size="11" fill="#4D4B45">本地课件/资料目录 + 噪声防火墙(跳过代码/缓存文件) → 规则粗筛 → ☁️云端 / 🏠局域网模型 / 💻本机8B 提纯 → 三层分级词库 + 人工护城河</text>
+              <text x="34" y="430" font-family="PingFang SC, sans-serif" font-size="10.8" font-weight="600" fill="#6B467C">开录 50ms 自动装配 120 词黄金热词槽 + 同音陷阱映射表 → 热注入 Stage 1 &amp; Stage 2；人工手改错词 Diff 自动反哺词库</text>
+
+              <!-- Layer 4: Storage -->
+              <rect x="18" y="464" width="430" height="76" rx="10" fill="#FFFFFF" stroke="#E5E2D9" stroke-width="1.2"/>
+              <text x="34" y="485" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#7C786E">LAYER 4A · 本地灾备与声纹锚点（~/.voxvault/ · 不进 OneDrive）</text>
+              <text x="34" y="506" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#191918">wal.sqlite · audio_*.flac · my_voiceprint.npy</text>
+              <text x="34" y="525" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">停录 2 秒全局谱聚类二次校准声纹 · 断电 100% 恢复</text>
+
+              <rect x="466" y="464" width="436" height="76" rx="10" fill="#FFFFFF" stroke="#C6E2D5" stroke-width="1.4"/>
+              <text x="482" y="485" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#2C6E52">LAYER 4B · Obsidian Vault &amp; AI Agent 下游</text>
+              <text x="482" y="506" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#191918">主笔记.md ◀── ![[transcripts/带说话人逐字稿.md]]</text>
+              <text x="482" y="525" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">YAML 一行改名全文替换 · AI Agent 直接按问答角色生成纪要</text>
+            </svg>
+            <div class="diagram-caption">图 2 · VoxVault v3.0 五层异构协同全景架构：E-Core/ANE 低功耗域与 Metal GPU 脉冲域彻底分离</div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 03 (NEW 100x EFFICIENCY!) ==================== -->
+        <section id="s3" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">03</span>
+            <h2>Apple Silicon 100x 本地能效与性能工程（零质量损失）</h2>
+          </div>
+
+          <p>
+            要把双模型实时系统在笔记本电脑上做到<strong>“像原生系统功能一样安静、省电、极速，同时 100% 保留大模型级中英文专业词准确度”</strong>，绝不能靠暴力堆算力，必须从芯片架构、调度算法、输出协议与电源感知四个层面做极致裁剪。以下是 v3.0 落地的<strong>六大硬核优化</strong>：
+          </p>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-val sage">0 MB</div>
+              <div class="kpi-label">日常闲置内存</div>
+              <div class="kpi-sub">零后台常驻线程，按需 1.5s 拉起，15min 自动归零</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">-55%</div>
+              <div class="kpi-label">8B 推理触发频次</div>
+              <div class="kpi-sub">前置规则快通道拦截高置信干净句，0.1ms 直接定稿</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">-70%</div>
+              <div class="kpi-label">顺滑输出 Token 量</div>
+              <div class="kpi-sub">Diff-Only 协议：无改动句仅回 5 token，耗时缩至 0.4s</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val sage">~35 ms</div>
+              <div class="kpi-label">前缀 KV 缓存 TTFT</div>
+              <div class="kpi-sub">System + 120 热词 KV 持久化，单批推理风扇全程静音</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <span class="card-tag tag-slate">优化 1 · 异构硬件精准分流</span>
+              <h4>E-Core / ANE 跑长时轻活，Metal 只做短脉冲</h4>
+              <p>音频采集、<code>Silero-VAD v5</code> 与 <code>CAM++</code> 声纹均以 ONNX/CoreML 固定在 <strong>Apple 能效核 (E-Cores) + 神经网络引擎 (ANE)</strong> 运行（整条前端链路功耗 &lt;0.3W），绝不碰高性能 GPU。Metal GPU 仅由单一串行调度器（Single-Flight Queue）驱动 MLX 脉冲任务，避免 ASR 与 8B 同时抢占 GPU 显存产生毛刺。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-accent">优化 2 · 前置规则快通道（Fast Path）</span>
+              <h4>干净句子 0.1ms 直通，砍掉一半以上 8B 算力</h4>
+              <p>每句 ASR 产出先过 0.1ms 纯 CPU 门检：若同时满足 <strong>① ASR 平均置信度高（<code>avg_logprob &gt; -0.18</code>）② 正则未命中口头禅/结巴 ③ Aho-Corasick 自动机未命中任何同音混淆词 ④ 句末标点完整</strong>，直接标记定稿跳过 <code>Qwen3-8B</code>！只有真正需要纠偏/顺滑的句子才进 LLM 队列，<strong>质量零损失，GPU 功耗立减 55%+</strong>。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-sage">优化 3 · Diff-Only 极简输出协议</span>
+              <h4>不再让 8B 把整段话重打一遍</h4>
+              <p>传统做法把 4 句话（300 字）喂给 LLM 再全文重写一遍，90% 的 Token 都在做无意义抄写。v3.0 强制要求 8B 对无需改动的句子只返回 <code>{"id":"u_12","keep":true}</code>（仅 5 tokens），只对确需修改的句子输出新文本！单批推理从 1.5s 骤降至 <strong>0.35–0.6s</strong>。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-amber">优化 4 · 6-bit ASR + 量化 KV + 显存防膨胀</span>
+              <h4>稳态内存压至 6.3 GB，连录 3 小时不漂移</h4>
+              <p><code>Qwen3-ASR-1.7B</code> 从 8-bit 降为 <strong>6-bit 量化</strong>（中文字错率几乎 0 退化，内存从 2.1GB 降至 <strong>1.4GB</strong>，冷启提速 40%）；<code>Qwen3-8B-4bit</code> 开启 <strong>q8 量化前缀 KV 缓存</strong>（<code>make_prompt_cache</code>）；每 5 批自动执行 <code>mx.clear_cache()</code> 修剪 Metal 缓冲池碎片。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-plum">优化 5 · 电池电量自适应调度</span>
+              <h4>插电全速，电池超长续航，低电不掉链子</h4>
+              <p>实时读取 macOS <code>pmset -g batt</code>：① <strong>插电</strong>：每 3 句 / 15s 顺滑；② <strong>电池 &gt;30%</strong>：拉宽至每 6 句 / 30s 合并推理（大幅减少 GPU 唤醒切换损耗，2 小时听课或会议省电 ~40%）；③ <strong>低电 &lt;20%</strong>：自动暂停实时 8B，仅保 1.4GB ASR + 声纹 + 规则去赘词，插电后一键补跑全篇 8B 精修。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-slate">优化 6 · 零拷贝环形内存音频缓冲</span>
+              <h4>告别临时 <code>.wav</code> 文件磁盘读写抖动</h4>
+              <p>使用预分配固定长度 <code>numpy</code> 环形缓冲区接收 16kHz PCM，VAD 切分出的音频切片直接以内存零拷贝转为 <code>mx.array</code> 送入 MLX 与 ONNX，彻底消灭每秒读写临时小文件带来的 SSD 磨损与 OneDrive 干扰。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 04 (NEW DIARIZATION!) ==================== -->
+        <section id="s4" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">04</span>
+            <h2>多说话人实时分离与角色标注（清晰区分提问人与讲述人）</h2>
+          </div>
+
+          <p>
+            虽然 <code>Qwen3-ASR-1.7B</code> 本身是纯语音转文字模型（不原生带说话人标签），但在本架构中，我们在 E-Core/ANE 域并行挂载了<strong>三层融合说话人识别模块</strong>（仅增 ~35 MB 内存、&lt;5 ms 延迟），让每条实时转录语句在落盘 Obsidian 瞬间就自带精准角色标签，极大提升后期 AI Agent 整理“Q&amp;A 问答结构”的准确度：
+          </p>
+
+          <!-- SVG Diagram 3: 3-Layer Speaker Diarization -->
+          <div class="diagram-box">
+            <svg viewBox="0 0 920 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三层融合多说话人实时识别与角色标注架构">
+              <defs>
+                <marker id="sd-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#355E84"/></marker>
+                <marker id="sd-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2C6E52"/></marker>
+              </defs>
+              <rect x="0" y="0" width="920" height="310" rx="10" fill="#FAF9F5"/>
+
+              <!-- Layer A: Dual Track Physical -->
+              <rect x="20" y="22" width="272" height="266" rx="10" fill="#FFFFFF" stroke="#C8DBEC" stroke-width="1.4"/>
+              <rect x="20" y="22" width="272" height="32" rx="10" fill="#EFF4F9"/>
+              <text x="34" y="43" font-family="PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#355E84">第 1 层 · 硬件物理分轨（线上会议）</text>
+              <rect x="34" y="68" width="244" height="58" rx="7" fill="#EEF6F2" stroke="#C6E2D5"/>
+              <text x="46" y="88" font-family="PingFang SC, sans-serif" font-size="11.5" font-weight="700" fill="#2C6E52">🎙 麦克风轨道 → 100% 锁定 [我方]</text>
+              <text x="46" y="108" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">插嘴抢话也绝不与远端主讲混淆</text>
+
+              <rect x="34" y="138" width="244" height="66" rx="7" fill="#FBF1EC" stroke="#F0D2C4"/>
+              <text x="46" y="158" font-family="PingFang SC, sans-serif" font-size="11.5" font-weight="700" fill="#C26142">🔊 系统音频轨 → 远端多人声源池</text>
+              <text x="46" y="176" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">送入第 2 层声纹细分为：</text>
+              <text x="46" y="193" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#191918">[对方-A]  [对方-B]  [对方-C]</text>
+
+              <text x="34" y="228" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="600" fill="#355E84">适用：腾讯会议 / 飞书 / Zoom / 线上课</text>
+              <text x="34" y="248" font-family="PingFang SC, sans-serif" font-size="10" fill="#7C786E">（线下圆桌单麦场景自动直通第 2 层）</text>
+
+              <line x1="292" y1="155" x2="322" y2="155" stroke="#355E84" stroke-width="1.6" marker-end="url(#sd-a)"/>
+
+              <!-- Layer B: Voiceprint Embedding -->
+              <rect x="324" y="22" width="278" height="266" rx="10" fill="#FFFFFF" stroke="#C6E2D5" stroke-width="1.4"/>
+              <rect x="324" y="22" width="278" height="32" rx="10" fill="#EEF6F2"/>
+              <text x="338" y="43" font-family="PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#2C6E52">第 2 层 · 本地声纹嵌入与锚点识别</text>
+              <rect x="338" y="68" width="250" height="58" rx="7" fill="#FAF9F5" stroke="#E5E2D9"/>
+              <text x="348" y="88" font-family="JetBrains Mono, monospace" font-size="10.8" font-weight="700" fill="#2C6E52">3D-Speaker CAM++ (sherpa-onnx)</text>
+              <text x="348" y="106" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">~35MB · &lt;5ms 提取 192 维中英文声纹</text>
+              <text x="348" y="120" font-family="PingFang SC, sans-serif" font-size="9.5" fill="#7C786E">（激烈抢话可选 Streaming Sortformer 150MB）</text>
+
+              <rect x="338" y="138" width="250" height="62" rx="7" fill="#FDF6E8" stroke="#EDD7AD"/>
+              <text x="348" y="157" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#A66614">★ 10 秒个人声纹预注册锚点</text>
+              <text x="348" y="175" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#4D4B45">cos_sim(vec, my_voiceprint) &gt; 0.72</text>
+              <text x="348" y="191" font-family="PingFang SC, sans-serif" font-size="10" fill="#2C6E52">→ 线下单麦也能秒认 [我方/提问]</text>
+
+              <text x="338" y="222" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• 其余声音在线余弦聚类 → 发言人 A/B/C</text>
+              <text x="338" y="240" font-family="PingFang SC, sans-serif" font-size="10.5" fill="#4D4B45">• &lt;1.2s 极短插话暂继承防抖动</text>
+              <text x="338" y="258" font-family="PingFang SC, sans-serif" font-size="10.2" font-weight="600" fill="#2C6E52">• 与 Qwen3-ASR 并行执行，0 额外延迟</text>
+
+              <line x1="602" y1="155" x2="632" y2="155" stroke="#2C6E52" stroke-width="1.6" marker-end="url(#sd-s)"/>
+
+              <!-- Layer C: Semantic Role + Re-Diarization -->
+              <rect x="634" y="22" width="266" height="266" rx="10" fill="#FFFFFF" stroke="#F0D2C4" stroke-width="1.4"/>
+              <rect x="634" y="22" width="266" height="32" rx="10" fill="#FBF1EC"/>
+              <text x="648" y="43" font-family="PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#C26142">第 3 层 · 语义角色命名与全局校准</text>
+
+              <rect x="648" y="68" width="238" height="72" rx="7" fill="#FAF9F5" stroke="#E5E2D9"/>
+              <text x="658" y="87" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#191918">1. Qwen3-8B 自动推断角色</text>
+              <text x="658" y="105" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">据开场自报家门 + 发言长度/问句密度</text>
+              <text x="658" y="122" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#C26142">发言人-A → [主讲·李教授]</text>
+              <text x="658" y="135" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#355E84">发言人-B → [提问人-1]</text>
+
+              <rect x="648" y="150" width="238" height="62" rx="7" fill="#EEF6F2" stroke="#C6E2D5"/>
+              <text x="658" y="169" font-family="PingFang SC, sans-serif" font-size="11" font-weight="700" fill="#2C6E52">2. 停录 2 秒全局谱聚类校准</text>
+              <text x="658" y="187" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">基于本地 FLAC 底稿全局重聚类</text>
+              <text x="658" y="202" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">合并前 1 分钟误拆编号 + 修正短句</text>
+
+              <text x="648" y="236" font-family="PingFang SC, sans-serif" font-size="10.5" font-weight="600" fill="#191918">Obsidian YAML 一行批量改名：</text>
+              <text x="648" y="255" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#4D4B45">speakers: {A: "主讲李教授", B: "提问小陈"}</text>
+              <text x="648" y="272" font-family="PingFang SC, sans-serif" font-size="10" fill="#7C786E">修改 Frontmatter 后全文标签一键联动替换</text>
+            </svg>
+            <div class="diagram-caption">图 3 · 三层融合多说话人识别：兼顾「实时毫秒级标人」与「停录后全局飞书妙记级校准精度」</div>
+          </div>
+
+          <h3>4.1 带说话人角色标注的实时逐字稿输出样式（AI Agent 整理效率翻倍）</h3>
+          <div class="code-block">
+            <div class="code-header">
+              <span>transcripts/20261226_1430_新版App性能与增长评审会_逐字稿.md · 改顶部 YAML 即可全文替换真名</span>
+              <button class="copy-btn" onclick="copyCode(this)">复制</button>
+            </div>
+            <pre><code>---
+type: voxvault-transcript
+session_id: "vv_20261226_143012_a8f2"
+parent_note: "[[20261226_新版App性能与增长评审会]]"
+status: finalized
+audio_mode: dual_track
+speaker_engine: "cam++_en_zh + post_spectral"
+speakers:
+  ME: "我方"
+  SPK_A: "主讲·陈工(后端架构)"  # 只需改这里，插件一键同步替换全文所有 [SPK_A]
+  SPK_B: "产品·林经理"
+---
+
+- **[14:30:24] [我方]** 同步一下新版网关切换后，线上 P99 延迟和高峰期并发稳定性的压测结果？
+- **[14:30:38] [主讲·陈工(后端架构)]** 我们三季度把核心服务迁移到了 Kubernetes 新集群，四季度全量切流后，整体稳定性比预期提前了一周达标。
+- **[14:31:05] [主讲·陈工(后端架构)]** 检索链路的 P99 延迟目前已经压到了 35 毫秒到 45 毫秒，相比旧版方案服务器资源消耗下降大概在 15% 到 20%。
+- **🔖 [14:31:18] [重点标记]** *(快捷键盲标：核对 15%-20% 资源节省与压测曲线)*
+- **[14:31:25] [产品·林经理]** 追问一下，那这一版在 A/B 测试里对新用户次日留存率有没有观察到正向提升？
+- **[14:31:40] [主讲·陈工(后端架构)]** 目前灰度流量占比还在 20%，首屏加载提速后次日留存高了约 1.8 个百分点，下周全量后再出完整复盘。</code></pre>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 05 ==================== -->
+        <section id="s5" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">05</span>
+            <h2>100% 本机双模型忠实顺滑流水线与程序化护栏</h2>
+          </div>
+
+          <p>
+            本机实时顺滑严格选型 <strong><code>Qwen3-8B-4bit (No-Think)</code></strong>：相比 4B 具备显著更强的中英文专业术语与指代消歧能力，相比 14B/30B-MoE 仅占 4.8GB 内存且在 M4 Max 上速度突破 100 tok/s。配合<strong>前置规则快通道 + Diff-Only 协议 + 程序化忠实度护栏</strong>，精准复刻豆包输入法“只去语气词与口误、绝不篡改口述原意”的体验：
+          </p>
+
+          <!-- SVG Diagram 4: Local 3-Stage + Fast Path + Guardrail -->
+          <div class="diagram-box">
+            <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="本机快通道与Diff-Only忠实顺滑流水线">
+              <defs>
+                <marker id="f4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#D97757"/></marker>
+                <marker id="f4s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2C6E52"/></marker>
+              </defs>
+              <rect x="0" y="0" width="920" height="270" rx="10" fill="#FAF9F5"/>
+
+              <rect x="20" y="74" width="186" height="122" rx="9" fill="#EEF6F2" stroke="#C6E2D5" stroke-width="1.4"/>
+              <text x="32" y="96" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#2C6E52">Stage 1 · 本机出字</text>
+              <text x="32" y="117" font-family="JetBrains Mono, monospace" font-size="10.2" fill="#191918">Qwen3-ASR-1.7B-6bit</text>
+              <text x="32" y="135" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">+ CAM++ 说话人标签</text>
+              <text x="32" y="153" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">+ 120 词动态热词偏置</text>
+              <text x="32" y="177" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#2C6E52">产出：原文 + avg_logprob</text>
+
+              <line x1="206" y1="135" x2="238" y2="135" stroke="#D97757" stroke-width="1.6" marker-end="url(#f4)"/>
+
+              <!-- Gate -->
+              <rect x="240" y="74" width="170" height="122" rx="9" fill="#FDF6E8" stroke="#EDD7AD" stroke-width="1.5"/>
+              <text x="325" y="96" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#A66614">⚡ 0.1ms 规则门检</text>
+              <text x="252" y="118" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">1. logprob &gt; -0.18?</text>
+              <text x="252" y="136" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">2. 无口头禅/结巴?</text>
+              <text x="252" y="154" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">3. 未命中同音陷阱?</text>
+              <text x="252" y="178" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#2C6E52">全满足 → 走上路省 GPU</text>
+
+              <!-- Upper Fast Path -->
+              <path d="M 325 74 L 325 32 L 774 32 L 774 72" fill="none" stroke="#2C6E52" stroke-width="1.8" marker-end="url(#f4s)"/>
+              <rect x="448" y="18" width="218" height="26" rx="13" fill="#EEF6F2" stroke="#C6E2D5"/>
+              <text x="557" y="35" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="10.8" font-weight="700" fill="#2C6E52">50%+ 干净句直通定稿（0 GPU 消耗）</text>
+
+              <!-- Lower 8B Path -->
+              <line x1="410" y1="135" x2="444" y2="135" stroke="#D97757" stroke-width="1.6" marker-end="url(#f4)"/>
+
+              <rect x="446" y="74" width="246" height="122" rx="9" fill="#FBF1EC" stroke="#F0D2C4" stroke-width="1.5"/>
+              <text x="458" y="96" font-family="JetBrains Mono, monospace" font-size="11.2" font-weight="700" fill="#C26142">Qwen3-8B-4bit · Diff-Only</text>
+              <text x="458" y="116" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">• 前缀 KV 缓存 (TTFT ~35ms)</text>
+              <text x="458" y="134" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">• 无改动句仅回 {"keep":true} 省70%</text>
+              <rect x="458" y="146" width="222" height="40" rx="5" fill="#FFFFFF" stroke="#EDD7AD"/>
+              <text x="468" y="163" font-family="PingFang SC, sans-serif" font-size="10.2" font-weight="700" fill="#A66614">🛡 Python 忠实度护栏硬校验</text>
+              <text x="468" y="178" font-family="PingFang SC, sans-serif" font-size="9.6" fill="#4D4B45">数字 100% 守恒 · 长度比 [0.65, 1.18]</text>
+
+              <line x1="692" y1="135" x2="722" y2="135" stroke="#2C6E52" stroke-width="1.6" marker-end="url(#f4s)"/>
+
+              <rect x="724" y="74" width="176" height="122" rx="9" fill="#FFFFFF" stroke="#C6E2D5" stroke-width="1.5"/>
+              <text x="736" y="96" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#2C6E52">原子写入 Obsidian</text>
+              <text x="736" y="118" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">• 按 utt_id 原地回填</text>
+              <text x="736" y="136" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">• 护栏拦截则安全保底原句</text>
+              <text x="736" y="154" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#4D4B45">• 保留全部口语态度与数字</text>
+              <text x="736" y="178" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#355E84">✓ 100% 零云端 · 零篡改</text>
+
+              <text x="460" y="242" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="11" fill="#7C786E">停录封版后：自动对全篇 FLAC 底稿跑 2 秒全局谱聚类声纹校准 → 立即卸载 8B 释放 4.8GB 内存</text>
+            </svg>
+            <div class="diagram-caption">图 4 · 快通道分流 + Diff-Only 顺滑 + 程序化忠实度护栏：在确保零质量损失的前提下省掉超一半本地 GPU 算力</div>
+          </div>
+
+          <div class="diff-box">
+            <div class="diff-card good">
+              <span class="card-tag tag-sage">✓ 本系统严格执行 · 只去语气词/口误 + 同音纠偏</span>
+              <p style="margin-bottom:5px;"><strong>原始口述：</strong>“<span class="del-mark">呃那个就是说</span>库伯内蒂斯这边<span class="del-mark">嗯</span>新版网关集群今年三季度其实已经，已经灰度上线了，大概平均响应延迟能压在35毫秒到45毫秒<span class="del-mark">吧就是</span>还行。”</p>
+              <p style="margin-bottom:0;"><strong>本机 8B 输出：</strong>“<span class="add-mark">Kubernetes</span> 这边新版网关集群今年三季度其实已经灰度上线了，大概平均响应延迟能压在 35 毫秒到 45 毫秒，还行。”</p>
+            </div>
+            <div class="diff-card bad">
+              <span class="card-tag tag-crimson">✗ 护栏硬拦截 · 擅自概括与改写数字</span>
+              <p style="margin-bottom:5px;"><strong>违规输出：</strong>“Kubernetes 网关集群 Q3 灰度上线，平均响应延迟约 40ms，性能表现良好。”</p>
+              <p style="margin-bottom:0;color:var(--crimson);"><strong>拦截原因：</strong>触发 <code>numeric_mismatch ([35,45]→[40])</code> 与 <code>length_ratio (0.49 &lt; 0.65)</code>，护栏自动拦截并安全回退原句！</p>
+            </div>
+          </div>
+
+          <div class="tabs" data-tabgroup="diff-prompt">
+            <div class="tab-bar">
+              <button class="tab-btn active" data-tab="dp-sys">Diff-Only 忠实顺滑 Prompt（省 70% Token）</button>
+              <button class="tab-btn" data-tab="dp-guard">Python 忠实度护栏 + 规则快通道代码规范</button>
+            </div>
+            <div class="tab-panel active" id="dp-sys">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>prompts/local_refiner_diff_only.txt · enable_thinking=False · temperature=0.0</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>你是本地实时语音顺滑与同音纠偏器。严格遵守以下 4 条规则：
+1. 仅允许：删无意义口头禅/结巴（呃、啊、嗯、那个那个、重复卡壳）、结合热词与同音表修错字及英文大小写、补自然标点。
+2. 严禁摘要、严禁公文腔润色、严禁改动或遗漏任何数字/百分比/季度/态度词（如“大概”“还行”“可能”必须保留）。
+3. 【极简 Diff-Only 协议】若某句无需修改，只输出 {"id":"...","keep":true}；仅对需要改动的句子输出 {"id":"...","text":"修正后全文"}。
+4. 直接输出 JSON 数组，禁止输出任何解释。
+
+示例输入：[{"id":"u1","text":"新版检索准确率已经到85%以上了。"},{"id":"u2","text":"呃那个库伯内蒂斯和拉格其实大概下个月上线"}]
+示例输出：[{"id":"u1","keep":true},{"id":"u2","text":"Kubernetes 和 RAG 其实大概下个月上线。"}]</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" id="dp-guard">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>daemon/src/voxvault/fast_path_and_guard.py · 0.1ms 快通道 + 数字/长度硬护栏</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>import re
+
+FILLER_RE = re.compile(r"(?:^|[，。,\s])(呃+|嗯+|啊+|那个那个|就是说|然后然后)")
+STUTTER_RE = re.compile(r"([\u4e00-\u9fa5]{1,3})[，,\s]*\1")
+NUM_RE = re.compile(r"\d+(?:\.\d+)?%?")
+CN_NUM = str.maketrans("零一二三四五六七八九两", "01234567892")
+
+def can_bypass_llm(text: str, avg_logprob: float, confusion_keys: set[str]) -&gt; bool:
+    """0.1ms 前置规则快通道：满足四项干净条件则直接定稿，跳过 Qwen3-8B 推理"""
+    if avg_logprob &lt; -0.18:
+        return False
+    if FILLER_RE.search(text) or STUTTER_RE.search(text):
+        return False
+    if any(k in text for k in confusion_keys):
+        return False
+    return text.endswith(("。", "？", "！", ".", "?", "!"))
+
+def validate_fidelity(raw: str, refined: str) -&gt; tuple[bool, str]:
+    """代码级忠实度护栏：数字 100% 守恒 + 长度变化率熔断"""
+    if not refined.strip():
+        return False, "empty"
+    ratio = len(refined.strip()) / max(len(raw.strip()), 1)
+    if len(raw) &gt;= 12 and not (0.65 &lt;= ratio &lt;= 1.18):
+        return False, f"length_ratio:{ratio:.2f}"
+    raw_nums = NUM_RE.findall(raw.translate(CN_NUM))
+    ref_nums = NUM_RE.findall(refined.translate(CN_NUM))
+    if raw_nums and not all(n in ref_nums for n in raw_nums):
+        return False, f"num_mismatch:{raw_nums}-&gt;{ref_nums}"
+    return True, "ok"</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 06 ==================== -->
+        <section id="s6" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">06</span>
+            <h2>自适应专业词库引擎（Lexicon Forge）：语料抽取与定期维护</h2>
+          </div>
+
+          <p>
+            无论你是<strong>大学生/研究生整理课件论文、程序员/产品经理沉淀技术文档，还是法律、医疗、咨询等行业从业者</strong>，每个人的本地资料库中往往同时存放数千份 <code>.md / .pdf / .docx / .html</code> 专业文档以及数万个代码/缓存噪声文件。词库引擎采用<strong>「噪声防火墙 + 增量提纯 + 三层动态 120 词路由 + 人工护城河」</strong>架构，只需在配置中填入你自己的文件夹路径，即可在 1 秒内完成增量扫描并生成专属领域热词表：
+          </p>
+
+          <div class="grid-3">
+            <div class="card">
+              <span class="card-tag tag-slate">示例 · 高校学习与科研</span>
+              <h4>课件 PDF / 学术论文目录</h4>
+              <p>自动提纯学科专有名词与公式简称（如 <code>梯度下降</code>、<code>贝叶斯推断</code>、<code>注意力机制</code>、<code>双盲实验</code>），听网课/讲座不再把专业词听成同音白字。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-sage">示例 · 软件研发与产品</span>
+              <h4>技术 RFC / PRD / 周报库</h4>
+              <p>自动提纯中英混杂架构词与缩写（如 <code>Kubernetes</code>、<code>KV-Cache</code>、<code>RAG</code>、<code>FastAPI</code>、<code>A/B 测试</code>、<code>转化漏斗</code>），开评审会精准还原英文大小写。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-plum">示例 · 咨询 / 法务 / 医疗</span>
+              <h4>项目文档 / 指南 / 案例库</h4>
+              <p>自动提纯行业术语、机构名与易混词对（如 <code>排他条款</code>、<code>知识产权</code>、<code>临床路径</code>、<code>NPS</code>），并把客户或项目专名放入置顶护城河。</p>
+            </div>
+          </div>
+
+          <!-- SVG Diagram 5: Lexicon Forge -->
+          <div class="diagram-box">
+            <svg viewBox="0 0 920 265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="自适应专业词库引擎架构">
+              <defs>
+                <marker id="lx5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6B467C"/></marker>
+              </defs>
+              <rect x="0" y="0" width="920" height="265" rx="10" fill="#FAF9F5"/>
+
+              <rect x="18" y="24" width="200" height="156" rx="9" fill="#FFFFFF" stroke="#E5E2D9" stroke-width="1.3"/>
+              <text x="30" y="46" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#191918">1. 增量扫描 + 防火墙</text>
+              <text x="30" y="68" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">• 本地课件 / 项目文档库</text>
+              <text x="30" y="85" font-family="PingFang SC, sans-serif" font-size="10.2" fill="#4D4B45">• Obsidian 个人知识库</text>
+              <rect x="30" y="96" width="176" height="40" rx="5" fill="#FCEFEF" stroke="#EFC9C9"/>
+              <text x="38" y="112" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#B23B3B">屏蔽代码/依赖/缓存文件</text>
+              <text x="38" y="127" font-family="PingFang SC, sans-serif" font-size="9.5" fill="#4D4B45">仅读新增 md/pdf/docx/html</text>
+              <text x="30" y="158" font-family="PingFang SC, sans-serif" font-size="10" font-weight="600" fill="#2C6E52">本地正则+TF-IDF 省95% Token</text>
+
+              <line x1="218" y1="102" x2="242" y2="102" stroke="#6B467C" stroke-width="1.5" marker-end="url(#lx5)"/>
+
+              <rect x="244" y="24" width="218" height="156" rx="9" fill="#F6F1F9" stroke="#DECDE6" stroke-width="1.4"/>
+              <text x="256" y="46" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#6B467C">2. 云 / 地自由切换提纯</text>
+              <rect x="256" y="58" width="194" height="28" rx="5" fill="#FFFFFF" stroke="#DECDE6"/>
+              <text x="265" y="76" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">☁️ 云端旗舰 (Claude/Gemini/DS)</text>
+              <rect x="256" y="92" width="194" height="28" rx="5" fill="#FFFFFF" stroke="#DECDE6"/>
+              <text x="265" y="110" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">🏠 局域网自建 (Ollama/vLLM)</text>
+              <rect x="256" y="126" width="194" height="28" rx="5" fill="#FFFFFF" stroke="#DECDE6"/>
+              <text x="265" y="144" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">💻 MBP 本机 Qwen3-8B (离线)</text>
+              <text x="256" y="170" font-family="PingFang SC, sans-serif" font-size="9.5" fill="#6B467C">归一化别名 + 聚类主题 + 造同音对</text>
+
+              <line x1="462" y1="102" x2="486" y2="102" stroke="#6B467C" stroke-width="1.5" marker-end="url(#lx5)"/>
+
+              <rect x="488" y="24" width="204" height="156" rx="9" fill="#FFFFFF" stroke="#6B467C" stroke-width="1.3"/>
+              <text x="500" y="46" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#191918">3. 分层与护城河存储</text>
+              <text x="500" y="68" font-family="JetBrains Mono, monospace" font-size="10" fill="#6B467C">glossary_auto.yaml</text>
+              <text x="500" y="84" font-family="PingFang SC, sans-serif" font-size="9.8" fill="#7C786E">时间衰减权重（近30天排前）</text>
+              <text x="500" y="108" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#C26142">glossary_pinned.yaml</text>
+              <text x="500" y="124" font-family="PingFang SC, sans-serif" font-size="9.8" fill="#4D4B45">置顶词+黑名单，刷新永不覆盖</text>
+              <text x="500" y="148" font-family="PingFang SC, sans-serif" font-size="10.2" font-weight="600" fill="#2C6E52">♻ 手改错词 Diff 自动反哺</text>
+              <text x="500" y="166" font-family="PingFang SC, sans-serif" font-size="9.6" fill="#7C786E">改一次“库伯→K8s”终身生效</text>
+
+              <line x1="692" y1="102" x2="716" y2="102" stroke="#6B467C" stroke-width="1.5" marker-end="url(#lx5)"/>
+
+              <rect x="718" y="24" width="184" height="156" rx="9" fill="#FFFDFB" stroke="#D97757" stroke-width="1.5"/>
+              <text x="730" y="46" font-family="PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#C26142">4. 开录 50ms 路由</text>
+              <text x="730" y="70" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">• Tier1 通用高频 (~50词)</text>
+              <text x="730" y="89" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">• Tier2 命中主题 (~60词)</text>
+              <text x="730" y="108" font-family="PingFang SC, sans-serif" font-size="10.3" fill="#191918">• 当前笔记词 (~15词)</text>
+              <text x="730" y="132" font-family="PingFang SC, sans-serif" font-size="10.2" font-weight="700" fill="#2C6E52">= 120 词黄金槽喂 ASR</text>
+              <text x="730" y="152" font-family="PingFang SC, sans-serif" font-size="10" fill="#4D4B45">+ 同音映射表喂 8B KV</text>
+              <text x="730" y="170" font-family="PingFang SC, sans-serif" font-size="9.5" fill="#7C786E">不超载 · 零偏置幻觉</text>
+
+              <!-- Trigger bar -->
+              <rect x="18" y="198" width="884" height="48" rx="8" fill="#FFFFFF" stroke="#E5E2D9"/>
+              <text x="34" y="226" font-family="PingFang SC, sans-serif" font-size="11.2" font-weight="600" fill="#191918">四种触发与维护方式：</text>
+              <text x="168" y="226" font-family="PingFang SC, sans-serif" font-size="11" fill="#6B467C">① Obsidian 快捷键 ⌘⌥⇧G / 侧边栏按钮</text>
+              <text x="415" y="226" font-family="PingFang SC, sans-serif" font-size="11" fill="#355E84">② CLI 终端一键刷新</text>
+              <text x="588" y="226" font-family="PingFang SC, sans-serif" font-size="11" fill="#2C6E52">③ 每周日 03:00 定时增量</text>
+              <text x="752" y="226" font-family="PingFang SC, sans-serif" font-size="11" fill="#C26142">④ 人工改错 Diff 反哺</text>
+            </svg>
+            <div class="diagram-caption">图 5 · 自适应专业词库闭环：离线提纯可自由选云/地模型，运行时按当前笔记主题精准装配 120 词黄金热词槽</div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 07 ==================== -->
+        <section id="s7" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">07</span>
+            <h2>Obsidian 零冲突整合、防误触快捷键与 7 层不断录韧性</h2>
+          </div>
+
+          <h3>7.1 物理隔离写入、右侧实时分屏与 OneDrive 冲突免疫</h3>
+          <ul>
+            <li><strong>伴生逐字稿 + 主笔记嵌入 + 右侧自动分屏</strong>：按 <kbd>⌘⌥⇧R</kbd> 时仅在当前笔记底部一次性插入 <code>![[transcripts/YYYYMMDD_HHmm_主题_逐字稿]]</code>，并自动通过 <code>workspace.getLeaf("split", "vertical")</code> 以 <code>{ active: false }</code> 在<strong>右侧分屏打开伴生逐字稿</strong>。这样即便你主笔记处于源码模式（Source Mode），也能亲眼看着右侧实时滚字，同时光标仍稳留在左侧主笔记不跳动，切去任何其他软件也 0 干扰。</li>
+            <li><strong>macOS 中文输入法热键双保险</strong>：Obsidian <code>addCommand</code> 全用大写键名（<code>R/S/P/M/G</code>），同时在捕获阶段通过 <code>window.addEventListener("keydown", ..., true)</code> 监听物理键码 <code>evt.code === "KeyR"</code>（配 250ms 防抖去重），彻底解决 macOS 下 <code>Option+Shift+R</code> 变成 <code>‰</code> 或被中文/豆包输入法吞键的问题。</li>
+            <li><strong>Node 原生 <code>http</code> 回环直连 + OneDrive 四件套</strong>：插件通过 Node <code>http.request</code> 直连 <code>127.0.0.1:18765</code> 完全绕过系统代理防 503；高 I/O 的 <code>wal.sqlite</code>、16kHz <code>.flac</code> 底稿和声纹文件全存 <code>~/.voxvault/</code>（不进 OneDrive），Markdown 采用 2.5s 合并节流 + <code>fcntl</code> 原地安全覆写锁。</li>
+          </ul>
+
+          <h3>7.2 完整 6 键操作矩阵（含引擎一键启停与词库刷新）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>操作</th>
+                  <th>触发方式 / 快捷键</th>
+                  <th>防误触与零常驻行为</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="highlight-row">
+                  <td><strong>一键启动实时转录</strong></td>
+                  <td><kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>R</kbd></td>
+                  <td><strong>零感自举</strong>：若引擎休眠，1.5s 自动通过 <code>launchctl kickstart</code> 拉起并开录；若已在录制中，幂等忽略仅弹提示</td>
+                </tr>
+                <tr>
+                  <td><strong>防误触停止并封版</strong></td>
+                  <td><kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>S</kbd> × 2</td>
+                  <td><strong>3 秒双按确认门控</strong>：单按仅缓冲提醒不中断；连按两次才封版、跑 2s 全局声纹校准、立刻释放 4.8GB 8B 模型</td>
+                </tr>
+                <tr>
+                  <td><strong>暂停 / 续录</strong></td>
+                  <td><kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>P</kbd></td>
+                  <td>保持会话与绑定笔记不解绑，茶歇/接私电回来无缝续写</td>
+                </tr>
+                <tr>
+                  <td><strong>插入重点标记</strong></td>
+                  <td><kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>M</kbd></td>
+                  <td>随时在当前时间戳插入 <code>🔖 [重点标记 HH:MM:SS]</code>，支持全局盲按</td>
+                </tr>
+                <tr>
+                  <td><strong>刷新 / 维护专业词库</strong></td>
+                  <td><kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>⇧</kbd> <kbd>G</kbd></td>
+                  <td>弹出词库面板（选增量/全量 + 本机/局域网/云端模型），热重载不中断录音</td>
+                </tr>
+                <tr class="highlight-row">
+                  <td><strong>显式唤醒 / 彻底休眠引擎</strong></td>
+                  <td>Obsidian 侧边栏开关 / 状态栏点击 / CLI 命令</td>
+                  <td>非录制态一键彻底关闭进程回归 <strong>0 MB</strong>；<strong>录制态锁定禁止误关</strong>（需先双按停录）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>7.3 顶部菜单栏哨兵（仅引擎活跃时出现，休眠时自动隐藏不占空间）</h3>
+          <div class="ui-mock">
+            <div class="mac-menubar">
+              <div style="display:flex;gap:14px;align-items:center;color:var(--ink-muted);">
+                <strong style="color:var(--ink-primary);"></strong>
+                <span>Safari / 浏览器</span><span>文件</span><span>编辑</span><span>显示</span>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;">
+                <span class="rec-badge">
+                  <span class="pulse-dot"></span>
+                  REC 42:18 · 3人已分离 · 6.2GB · 快通道58%
+                  <span class="meter-bars"><span style="height:4px"></span><span style="height:9px"></span><span style="height:11px"></span><span style="height:7px"></span><span style="height:5px"></span></span>
+                </span>
+                <span style="color:var(--ink-muted);font-size:12px;">Wi-Fi · 19:45</span>
+              </div>
+            </div>
+          </div>
+
+          <h3>7.4 七层不断录韧性保障</h3>
+          <p>
+            ① <strong>进程独立于 Obsidian 存活</strong>（崩溃/关闭不断录） ·
+            ② <strong>自动 <code>caffeinate -di</code> 防休眠</strong> ·
+            ③ <strong>耳机/外接麦热插拔 0.5s 自动切回内置麦</strong> ·
+            ④ <strong>本地 SQLite WAL + 16kHz FLAC 断电 100% 恢复</strong> ·
+            ⑤ <strong>连续 3 分钟全零静音看门狗告警</strong> ·
+            ⑥ <strong>回环直连免疫系统代理 (SOCKS5/HTTP) 503</strong> ·
+            ⑦ <strong>Stage 2 异步队列背压降级（绝不阻塞采音与 Stage 1）</strong>。
+          </p>
+        </section>
+
+        <!-- ==================== SECTION 08 ==================== -->
+        <section id="s8" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">08</span>
+            <h2>工程目录蓝图、API 契约与核心配置模板</h2>
+          </div>
+
+          <h3>8.1 实际落地代码与本机隔离目录树</h3>
+          <div class="code-block">
+            <div class="code-header">
+              <span>VoxVault v3.1 实测完整目录结构（与本机运行代码 1:1 对应）</span>
+              <button class="copy-btn" onclick="copyCode(this)">复制</button>
+            </div>
+            <pre><code>&lt;PROJECT_ROOT&gt;/obsidian-local-asr/
+├── daemon/
+│   ├── pyproject.toml               # 含 mlx-audio, mlx-lm, sherpa-onnx, httpx[socks], socksio, pymupdf, rumps
+│   └── src/voxvault/
+│       ├── __init__.py              # 顶部前置设置 HF_HUB_OFFLINE=1 &amp; TRANSFORMERS_OFFLINE=1（避免80s冷启超时）
+│       ├── config.py                # 加载/合并 ~/.voxvault/config.yaml
+│       ├── main.py                  # FastAPI 控制面 + SSE + 闲置 15min 自动退场 + threading.RLock() 串行GPU锁
+│       ├── cli.py                   # voxvault up / down / status / enroll-me / recover / glossary
+│       ├── state.py                 # 3 秒双按防误触状态机 + 录制态防退场锁
+│       ├── sleep_guard.py           # caffeinate -di 防休眠守护
+│       ├── power_scheduler.py       # pmset 电量感知调度（插电/电池宽批/低电应急）
+│       ├── audio_capture.py         # 零拷贝环形缓冲 + 双轨采集 + 热插拔自愈 + 3分钟静音看门狗
+│       ├── vad_engine.py            # Silero-VAD v5 ONNX + 自适应能量降级兜底
+│       ├── diarizer.py              # 3D-Speaker CAM++ ONNX + 10s个人声纹锚点 + 停录全局谱聚类
+│       ├── asr_engine.py            # Qwen3-ASR-1.7B-6bit (MLX) + 自动探测 hotwords 参数注入
+│       ├── fast_path_and_guard.py   # 0.1ms Aho-Corasick 快通道 + 中文数词解析数字守恒 &amp; 长度熔断护栏
+│       ├── local_refiner.py         # Qwen3-8B-4bit No-Think + Diff-Only + mx.clear_cache()
+│       ├── md_writer.py             # 2.5s 节流 + OneDrive fcntl 原地锁覆写 + YAML 发言人批量改名
+│       ├── wal_store.py             # SQLite WAL + 16kHz FLAC 滚动底稿
+│       └── lexicon/                 # scanner(元数据指纹+防OneDrive水合) / prefilter / extractor_router / merger / session_router / feedback_learner
+├── audio-tap-helper/
+│   ├── Info.plist                   # NSAudioCaptureUsageDescription（编译时内嵌进二进制 __TEXT.__info_plist）
+│   └── main.swift                   # Core Audio ProcessTap 原生抓系统声（mDataByteSize + 线性重采样 16kHz）
+├── menubar-sentinel/sentinel.py     # rumps 顶部菜单栏哨兵（随 Daemon 同生共灭）
+├── obsidian-plugin/                 # esbuild 打包为 main.js (35KB) + manifest.json + styles.css
+│   └── src/{main.ts, daemon_launcher.ts, glossary_modal.ts, settings.ts}
+├── configs/                         # config.yaml.template · glossary_pinned.yaml.template · 双 launchd plist
+└── scripts/install_plugin.sh        # 一键同步编译后插件至指定 Obsidian Vaults
+
+~/.voxvault/                         # 本机非同步运行目录（绝不放进 OneDrive/iCloud）
+├── venv/                            # Python 3.12 独立虚拟环境（已软链 ~/.local/bin/voxvault）
+├── bin/voxvault-audio-tap           # Swift 编译产物 (66KB arm64)
+├── models/                          # silero_vad.onnx (2.1MB) + 3dspeaker_campplus.onnx (27MB)
+├── config.yaml · glossary_auto.yaml · glossary_pinned.yaml · my_voiceprint.npy
+├── lexicon_manifest.sqlite          # 增量扫描指纹库
+├── logs/{daemon.stdout.log, daemon.stderr.log, plugin.log}
+└── sessions/{session_id}/{wal.sqlite, audio_mic.flac, audio_sys.flac}</code></pre>
+          </div>
+
+          <h3>8.2 核心配置与「零常驻按需自举」关键实现模板</h3>
+          <div class="tabs" data-tabgroup="cfg-v3">
+            <div class="tab-bar">
+              <button class="tab-btn active" data-tab="t-plist">按需非驻留 launchd plist（核心！）</button>
+              <button class="tab-btn" data-tab="t-launcher">Obsidian 无感自举唤醒器 (daemon_launcher.ts)</button>
+              <button class="tab-btn" data-tab="t-config">~/.voxvault/config.yaml (v3.0 精简能效版)</button>
+              <button class="tab-btn" data-tab="t-oc">终端 CLI / 自动化工具一键唤醒命令</button>
+            </div>
+
+            <div class="tab-panel active" id="t-plist">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>~/Library/LaunchAgents/com.voxvault.daemon.plist · 开机 0 进程，仅按需 kickstart 拉起</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1.0"&gt;
+&lt;dict&gt;
+  &lt;key&gt;Label&lt;/key&gt;
+  &lt;string&gt;com.voxvault.daemon&lt;/string&gt;
+
+  &lt;key&gt;ProgramArguments&lt;/key&gt;
+  &lt;array&gt;
+    &lt;string&gt;/Users/&lt;YOUR_USER&gt;/.voxvault/venv/bin/python&lt;/string&gt;
+    &lt;string&gt;-m&lt;/string&gt;
+    &lt;string&gt;voxvault.main&lt;/string&gt;
+  &lt;/array&gt;
+
+  &lt;key&gt;EnvironmentVariables&lt;/key&gt;
+  &lt;dict&gt;
+    &lt;key&gt;VOXVAULT_CONFIG&lt;/key&gt;&lt;string&gt;/Users/&lt;YOUR_USER&gt;/.voxvault/config.yaml&lt;/string&gt;
+    &lt;key&gt;NO_PROXY&lt;/key&gt;&lt;string&gt;127.0.0.1,localhost&lt;/string&gt;
+    &lt;key&gt;HF_ENDPOINT&lt;/key&gt;&lt;string&gt;https://hf-mirror.com&lt;/string&gt;
+    &lt;!-- 关键实测微调：前置强制离线，消除每次冷启 82s HuggingFace 联网检查 --&gt;
+    &lt;key&gt;HF_HUB_OFFLINE&lt;/key&gt;&lt;string&gt;1&lt;/string&gt;
+    &lt;key&gt;TRANSFORMERS_OFFLINE&lt;/key&gt;&lt;string&gt;1&lt;/string&gt;
+  &lt;/dict&gt;
+
+  &lt;!-- 关键：严禁开机自启、严禁闲置退出后复活 → 实现日常 0 进程 0 内存 --&gt;
+  &lt;key&gt;RunAtLoad&lt;/key&gt;&lt;false/&gt;
+  &lt;key&gt;KeepAlive&lt;/key&gt;&lt;false/&gt;
+
+  &lt;key&gt;StandardOutPath&lt;/key&gt;&lt;string&gt;/Users/&lt;YOUR_USER&gt;/.voxvault/logs/daemon.stdout.log&lt;/string&gt;
+  &lt;key&gt;StandardErrorPath&lt;/key&gt;&lt;string&gt;/Users/&lt;YOUR_USER&gt;/.voxvault/logs/daemon.stderr.log&lt;/string&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" id="t-launcher">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>obsidian-plugin/daemon_launcher.ts · 按 ⌘⌥⇧R 自动 1.5s 拉起独立引擎，非录态可一键彻底关闭</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>import { execFile } from "child_process";
+import { Notice } from "obsidian";
+
+const BASE = "http://127.0.0.1:18765";
+const LABEL = "com.voxvault.daemon";
+
+export async function isDaemonAlive(): Promise&lt;boolean&gt; {
+  try {
+    const res = await fetch(`${BASE}/v1/health`, { signal: AbortSignal.timeout(250) });
+    return res.ok;
+  } catch { return false; }
+}
+
+/** 在 Obsidian 按 ⌘⌥⇧R 或点击侧边栏按钮时自动调用：若休眠则 1.5s 无感拉起 */
+export async function ensureDaemonRunning(): Promise&lt;boolean&gt; {
+  if (await isDaemonAlive()) return true;
+
+  const uid = process.getuid?.() ?? 501;
+  const notice = new Notice("⏳ 正在按需唤醒本机语音引擎…", 0);
+
+  // 由 macOS launchd 拉起独立进程：彻底脱离 Obsidian 进程树，Obsidian 退出也不断录
+  await new Promise&lt;void&gt;((resolve) =&gt; {
+    execFile("/bin/launchctl", ["kickstart", `gui/${uid}/${LABEL}`], () =&gt; resolve());
+  });
+
+  // 轮询就绪（每 120ms 探活，上限 5 秒）
+  for (let i = 0; i &lt; 40; i++) {
+    if (await isDaemonAlive()) {
+      notice.hide();
+      return true;
+    }
+    await new Promise((r) =&gt; setTimeout(r, 120));
+  }
+  notice.hide();
+  new Notice("❌ 引擎唤醒超时，请检查 ~/.voxvault/logs/daemon.stderr.log", 5000);
+  return false;
+}
+
+/** 录制结束后如不想等 15 分钟自动退场，可在 Obsidian 状态栏点击立即归零 0 MB */
+export async function shutdownDaemonIfIdle(): Promise&lt;void&gt; {
+  const res = await fetch(`${BASE}/v1/system/shutdown`, { method: "POST" });
+  if (res.status === 409) {
+    new Notice("🔴 当前正在录音中，禁止关闭引擎（请先双按 ⌘⌥⇧S 停录）", 4000);
+  } else if (res.ok) {
+    new Notice("⚪ 语音引擎已彻底退出（本机内存占用归零 0 MB）", 3000);
+  }
+}</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" id="t-config">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>~/.voxvault/config.yaml · v3.0 零常驻 + 声纹 + 100x 能效完整配置</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>lifecycle:
+  idle_auto_shutdown_minutes: 15        # 停录 15 分钟无新录制自动退出进程，回归 0 MB
+  unload_refiner_immediately: true      # 停录瞬间立即卸载 4.8GB 8B 模型
+  single_flight_gpu_queue: true         # Metal GPU 串行脉冲调度，防并发显存尖峰
+  clear_mlx_cache_every_n_batches: 5    # 周期性修剪 Metal 缓存防长录内存漂移
+
+audio:
+  default_mode: "dual_track"            # mic_only | dual_track
+  sample_rate: 16000
+  ring_buffer_seconds: 30               # 零拷贝内存环形缓冲
+  silence_watchdog_sec: 180
+  archive_flac: true
+
+diarization:                            # 多说话人实时分离（E-Core / ANE）
+  enabled: true
+  engine: "campp_onnx"                  # campp_onnx (~35MB) | streaming_sortformer (~150MB)
+  my_voiceprint_path: "~/.voxvault/my_voiceprint.npy"
+  my_voice_cosine_threshold: 0.72       # 线下单麦秒认 [我方]
+  min_segment_sec_for_new_spk: 1.2      # &lt;1.2s 短插话防抖动
+  post_session_spectral_recluster: true # 停录 2 秒全局谱聚类二次校准
+
+asr:
+  model: "mlx-community/Qwen3-ASR-1.7B-6bit"   # 仅 ~1.4GB，精度与 8-bit 几乎无差
+  max_context_hotwords: 120
+
+local_refiner:                          # 100% 本机闭环，永不走云端
+  enabled: true
+  model: "mlx-community/Qwen3-8B-4bit"
+  enable_thinking: false
+  diff_only_protocol: true              # 无改动句仅回 {"keep":true}，省 70% Token
+  quantized_prefix_kv_cache: "q8"       # 持久化前缀 KV，TTFT ~35ms
+  fast_path_logprob_threshold: -0.18    # 规则快通道阈值，跳过 50%+ 干净句
+  power_adaptive:
+    ac_batch_utterances: 3
+    battery_batch_utterances: 6         # 电池模式拉宽批处理，省电 40%
+    low_battery_pause_pct: 20           # 低于 20% 暂缓 8B 实时跑，插电后一键补跑
+  fidelity_guard:
+    enforce_number_conservation: true
+    min_length_ratio: 0.65
+    max_length_ratio: 1.18
+
+lexicon_forge:                          # 离线词库维护（本机/局域网模型/云端自由切换）
+  corpus_roots:
+    - "/Users/<YOUR_USER>/Documents/KnowledgeBase"
+    - "/Users/<YOUR_USER>/Documents/CourseNotes"
+  include_extensions: [".md", ".pdf", ".docx", ".html", ".txt"]
+  exclude_dirs: [".venv", "venv", "node_modules", ".git", "__pycache__", "_archive", "_backup", "site-packages", "logs", "data"]
+  default_provider: "local_8b"          # local_8b | lan_llm | cloud</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" id="t-oc">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>终端 CLI / Raycast / 快捷指令一键启停与 10 秒个人声纹注册</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code># 1. 首次部署时录 10 秒个人声纹（只需做一次，存入 ~/.voxvault/my_voiceprint.npy）
+~/.voxvault/venv/bin/voxvault enroll-me --seconds 10
+
+# 2. 在终端 / Raycast / Apple 快捷指令中一键拉起或彻底归零关闭
+voxvault up        # 等效 launchctl kickstart，1.5s 拉起独立后台并弹出菜单栏哨兵
+voxvault down      # 若非录制态则立即优雅退出归零 0 MB（录制态受保护拒绝误关）
+voxvault status    # 查看当前状态、已加载显存、快通道命中率与说话人数
+voxvault glossary refresh --scope incremental --provider local_8b</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 09 ==================== -->
+        <section id="s9" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">09</span>
+            <h2>从零完整部署实操指南（可直接转发他人按步复现）</h2>
+          </div>
+
+          <div class="callout slate">
+            <div class="callout-icon">📦</div>
+            <div class="callout-body">
+              <div class="callout-title">发给同事 / 朋友复现时的「3 处必改路径清单」</div>
+              <p>前置硬件要求：<strong>Apple Silicon Mac（M1/M2/M3/M4，推荐 ≥16GB 统一内存，32GB+ 体验最佳）+ macOS 14.4+ + Python 3.12 + Node.js 18+ + Xcode Command Line Tools（<code>swiftc</code>）</strong>。拿到项目代码后只需改 3 处路径：</p>
+              <ol>
+                <li><code>configs/com.voxvault.*.plist</code>：把其中的 <code>/Users/&lt;YOUR_USER&gt;/</code> 替换为你的 macOS 实际用户名路径（如 <code>/Users/alex/</code>）。</li>
+                <li><code>~/.voxvault/config.yaml</code>：把 <code>lexicon_forge.corpus_roots</code> 改为你自己的本地课件、文档或项目资料目录路径，按需配置云端/局域网模型（默认 <code>local_8b</code> 即可零 API Key 纯离线运行）。</li>
+                <li><code>scripts/install_plugin.sh</code>：把 <code>VAULTS=(...)</code> 数组替换为你自己的 Obsidian 笔记库根目录路径。</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="step-list">
+            <div class="step-item">
+              <div class="step-badge">1</div>
+              <div class="step-title">Phase 1 · 创建独立 Python 3.12 环境并通过国内镜像高速安装依赖（实测 ~42 秒）</div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal · 隔离虚拟环境 + 清华 PyPI 镜像（含 socksio 防 SOCKS5 代理报错）</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code># 假设你已将项目源码放到 $PROJ，且本机有 python3.12（Homebrew / Anaconda / pyenv 均可）
+export PROJ="/path/to/obsidian-local-asr"
+mkdir -p ~/.voxvault/{bin,logs,sessions,models} ~/.local/bin
+
+# 创建独立虚拟环境（避开 macOS 自带老旧 Python 3.9）
+python3.12 -m venv ~/.voxvault/venv
+
+# 使用清华镜像可编辑安装 voxvault 及全部依赖（实测 42 秒装完，含 socksio 防代理报错）
+~/.voxvault/venv/bin/pip install --upgrade pip -i https://pypi.tuna.tsinghua.edu.cn/simple
+~/.voxvault/venv/bin/pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e "$PROJ/daemon"
+
+# 创建全局 CLI 软链接（确保 ~/.local/bin 在 PATH 中）
+ln -sf ~/.voxvault/venv/bin/voxvault ~/.local/bin/voxvault</code></pre>
+              </div>
+            </div>
+
+            <div class="step-item">
+              <div class="step-badge">2</div>
+              <div class="step-title">Phase 2 · 编译原生 Swift 系统音频捕获器（免 BlackHole 驱动）</div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal · 编译 arm64 原生二进制并内嵌 Info.plist（macOS TCC 权限必需）</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>mkdir -p /tmp/swift-modcache
+swiftc -O -module-cache-path /tmp/swift-modcache \
+  "$PROJ/audio-tap-helper/main.swift" \
+  -framework CoreAudio -framework Foundation \
+  -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$PROJ/audio-tap-helper/Info.plist" \
+  -o ~/.voxvault/bin/voxvault-audio-tap
+
+ls -lh ~/.voxvault/bin/voxvault-audio-tap  # 正常约 66KB 可执行文件</code></pre>
+              </div>
+            </div>
+
+            <div class="step-item">
+              <div class="step-badge">3</div>
+              <div class="step-title">Phase 3 · 下载 4 个本地离线模型（总计 ~6.7 GB，全程走高速镜像）</div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal · ONNX 轻量前端 (29MB) + MLX 双核心模型 (~6.6GB)</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code># 1. 下载 Silero-VAD v5 (2.1MB) 与 3D-Speaker CAM++ 中英声纹模型 (27MB)
+curl -fL --retry 3 "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx" \
+  -o ~/.voxvault/models/silero_vad.onnx
+curl -fL --retry 3 "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx" \
+  -o ~/.voxvault/models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx
+
+# 2. 通过国内镜像预下载 MLX 双模型到本地缓存（下载阶段临时覆盖 HF_HUB_OFFLINE=0）
+HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 HF_ENDPOINT=https://hf-mirror.com ~/.voxvault/venv/bin/python -c '
+from mlx_audio.stt import load as stt_load
+from mlx_lm import load as lm_load
+stt_load("mlx-community/Qwen3-ASR-1.7B-6bit")
+lm_load("mlx-community/Qwen3-8B-4bit")
+print("✅ 全部本地模型已缓存就绪！")
+'</code></pre>
+              </div>
+            </div>
+
+            <div class="step-item">
+              <div class="step-badge">4</div>
+              <div class="step-title">Phase 4 · 复制配置、注册按需非驻留 LaunchAgent 并首刷专业词库</div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal · 种子配置 + 按需注册（0常驻进程）+ 词库首刷 + 10秒个人声纹</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code># 1. 复制默认配置与人工置顶护城河词库（不覆盖已有文件）
+cp -n "$PROJ/configs/config.yaml.template" ~/.voxvault/config.yaml
+cp -n "$PROJ/configs/glossary_pinned.yaml.template" ~/.voxvault/glossary_pinned.yaml
+
+# 2. 注册按需非驻留服务（RunAtLoad=false -> 注册后仍是 0 进程）与每周词库定时任务
+mkdir -p ~/Library/LaunchAgents
+cp "$PROJ/configs/com.voxvault.daemon.plist" ~/Library/LaunchAgents/
+cp "$PROJ/configs/com.voxvault.lexicon.plist" ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voxvault.daemon.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voxvault.lexicon.plist
+
+# 3. 词库干跑验证防火墙（应 <1 秒完成且 0 代码文件混入）并执行首刷
+voxvault glossary dry-run
+voxvault glossary refresh --scope full --provider local_8b
+
+# 4. （强烈推荐）录 10 秒个人声纹锚点，线下单麦自动秒认 [我方]
+voxvault enroll-me --seconds 10</code></pre>
+              </div>
+            </div>
+
+            <div class="step-item">
+              <div class="step-badge">5</div>
+              <div class="step-title">Phase 5 · 编译 Obsidian 插件、启用开关并授予首次 macOS 录音权限</div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal · 编译插件并同步至所有 Obsidian Vault</span>
+                  <button class="copy-btn" onclick="copyCode(this)">复制</button>
+                </div>
+                <pre><code>cd "$PROJ/obsidian-plugin"
+npm install &amp;&amp; npm run build
+chmod +x "$PROJ/scripts/install_plugin.sh" "$PROJ/menubar-sentinel/sentinel.py"
+"$PROJ/scripts/install_plugin.sh"</code></pre>
+              </div>
+              <p>随后在 Obsidian 中打开 <strong>设置 → 第三方插件 → 已安装插件 → 开启 <code>VoxVault Local ASR Bridge</code></strong>（若更新过插件，按 <code>Cmd+P</code> 执行 <code>Reload app without saving</code> 即可生效）。首次按 <kbd>⌘⌥⇧R</kbd> 时，按系统弹窗允许<strong>麦克风</strong>与<strong>仅系统音频</strong>权限即完成全部部署！</p>
+            </div>
+          </div>
+
+          <!-- 12-item Persistent Checklist -->
+          <div class="checklist-panel" id="qa-checklist">
+            <div class="checklist-header">
+              <div>
+                <strong style="font-size:15px;">上线前 12 项极限压测验收清单（v3.1）</strong>
+                <span style="font-size:12.5px;color:var(--ink-muted);margin-left:8px;" id="check-counter">已完成 0 / 12</span>
+              </div>
+              <button class="copy-btn" onclick="resetChecklist()">重置勾选</button>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="check-progress"></div></div>
+
+            <label class="check-item"><input type="checkbox" data-id="v3_01"><div class="check-text"><strong>01 · 重启零常驻 + Obsidian 无感自举</strong>：重启 Mac 后确认 <code>ps aux | grep voxvault</code> 为空（0 进程 0 MB）；打开 Obsidian 直接按 <kbd>⌘⌥⇧R</kbd>，验证 2 秒内自动拉起并开录。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_02"><div class="check-text"><strong>02 · 停录秒放显存 + 15 分钟自动退场归零</strong>：双按 <kbd>⌘⌥⇧S</kbd> 停录后验证 8B 立即释放 4.8GB；点 Obsidian 状态栏“彻底关闭”（或跑 <code>voxvault down</code>），验证进程退出回归 0 MB。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_03"><div class="check-text"><strong>03 · CLI / 自动化工具一键唤醒与互斥锁</strong>：跑 <code>voxvault up</code> 唤醒，再从 Obsidian 开录验证复用同一单例进程，绝不双开冲突。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_04"><div class="check-text"><strong>04 · 全断网飞行模式完整验证</strong>：关闭 Wi-Fi 完整跑通 ASR（冷启 &lt;2s）+ CAM++ 声纹 + 本机 8B Diff-Only 顺滑，零网络报错。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_05"><div class="check-text"><strong>05 · 前置规则快通道与能效验证</strong>：连说 20 句清晰普通话，日志验证快通道拦截率 &gt;45%、总稳态内存 &lt;6.8 GB、风扇全程静音。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_06"><div class="check-text"><strong>06 · 线上双轨 + 线下单麦多说话人验证</strong>：线上测试确认物理分出 <code>[我方]</code> 与 <code>[对方-A/B]</code>；线下 3 人对话确认 10s 个人锚点秒认 <code>[我方]</code>，且停录 2 秒全局谱聚类正确合并早期误拆编号。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_07"><div class="check-text"><strong>07 · YAML 说话人一键批量改名验证</strong>：在伴生逐字稿头部将 <code>SPK_A</code> 改为真实姓名，验证正文所有标签自动联动替换。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_08"><div class="check-text"><strong>08 · 忠实原意与中文数词 ITN 护栏验证</strong>：口述含中文数词（“一点五倍”、“三十五毫秒到四十五毫秒吧还行”），验证 ITN 正常通过且数字与口语态度 100% 保留，篡改数字被护栏严格拦截。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_09"><div class="check-text"><strong>09 · 右侧分屏监看 + 跨屏切应用 + Obsidian 强杀不断录</strong>：开录自动右侧分屏实时滚字；切浏览器/PPT/编辑器并在左窗手敲 0 跳动；强杀 Obsidian 1 分钟后重开，验证该分钟语音 100% 完整落盘。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_10"><div class="check-text"><strong>10 · 防误触双按停止 + 耳机热插拔 + 静音告警</strong>：单按 <kbd>⌘⌥⇧S</kbd> 不中断；拔耳机 0.5s 切内置麦；人为静音 3 分钟弹出告警。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_11"><div class="check-text"><strong>11 · 词库防火墙 + 增量刷新 + 护城河验证</strong>：<code>dry-run</code> &lt;1s 且零代码文件混入；按 <kbd>⌘⌥⇧G</kbd> 增量刷新 &lt;15s；<code>glossary_pinned.yaml</code> 人工词条永不被覆盖。</div></label>
+            <label class="check-item"><input type="checkbox" data-id="v3_12"><div class="check-text"><strong>12 · 60 分钟电池连录续航与 OneDrive 零冲突</strong>：不插电连录 1 小时，验证自动进入电池宽批模式、耗电可控、OneDrive 零冲突副本。</div></label>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 10 ==================== -->
+        <section id="s10" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">10</span>
+            <h2>日常使用 SOP 与故障一行排查速查</h2>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <span class="card-tag tag-accent">开始前（零前置准备）</span>
+              <h4>直接开 Obsidian 按 <kbd>⌘⌥⇧R</kbd></h4>
+              <p>哪怕刚重启完电脑、后台 0 进程，也无需提前手动开任何服务：新建课堂或会议笔记 → 按 <kbd>⌘⌥⇧R</kbd>（1.5 秒无感自举拉起）→ 看到菜单栏红点与电平条即可开始。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-sage">录制中（完全解放 Mac）</span>
+              <h4>自由切屏 + 盲标重点 + 实时分人</h4>
+              <p>随时切浏览器查资料、翻阅 PPT/PDF、在编辑器写代码、在主笔记写思考；干货处按 <kbd>⌘⌥⇧M</kbd> 留重点锚点；后台自动区分 <code>[我方]</code> 与 <code>[发言人-A/B]</code>。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-slate">结束后（秒出纪要 + 自动归零）</span>
+              <h4>双按 <kbd>⌘⌥⇧S</kbd> → 改真名 → 交 AI 整理</h4>
+              <p>2 秒完成全局声纹校准并秒放 4.8GB 显存；在 YAML 把 <code>SPK_A</code> 改为“主讲李教授”或“产品林经理”后交给 AI 按问答角色生成纪要/复习大纲；15 分钟后后台自动归零 0 MB。</p>
+            </div>
+            <div class="card">
+              <span class="card-tag tag-plum">周期词库养护</span>
+              <h4>每周日自动增量 + <kbd>⌘⌥⇧G</kbd> 随手刷新</h4>
+              <p>临场拿到新课程 PDF、会议议程或行业资料丢进本地资料目录，按 <kbd>⌘⌥⇧G</kbd> 10 秒增量吸收；顺手改过的错词自动反哺词库，系统越用越懂你的专业领域。</p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>故障现象</th>
+                  <th>根因</th>
+                  <th>一键诊断 / 修复</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>按 <kbd>⌘⌥⇧R</kbd> 提示引擎唤醒超时</td>
+                  <td>plist 未 bootstrap，或 venv 路径变更</td>
+                  <td><code>launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voxvault.daemon.plist</code> 后重试</td>
+                </tr>
+                <tr>
+                  <td>线下单麦把你的声音标成 <code>[发言人-A]</code></td>
+                  <td>未做 10 秒个人声纹注册或阈值偏紧</td>
+                  <td>运行 <code>voxvault enroll-me --seconds 10</code>，必要时在 <code>config.yaml</code> 将 <code>my_voice_cosine_threshold</code> 从 0.72 调至 0.66</td>
+                </tr>
+                <tr>
+                  <td>某句话停在草稿未做 8B 顺滑</td>
+                  <td>忠实度护栏安全拦截了模型改数字/缩字</td>
+                  <td>属正常保护机制！原话已保底落盘，日志见 <code>~/.voxvault/logs/daemon.log</code></td>
+                </tr>
+                <tr>
+                  <td>停录后想立刻把内存清回 0 MB</td>
+                  <td>尚处于 15 分钟热待命退场倒计时内</td>
+                  <td>点 Obsidian 状态栏胶囊选“立即休眠归零”或跑 <code>voxvault down</code></td>
+                </tr>
+                <tr>
+                  <td>意外断电缺最后几分钟</td>
+                  <td>2.5s 合并缓冲未及写盘</td>
+                  <td><code>voxvault recover --latest</code> 从本地 <code>wal.sqlite</code> + FLAC 100% 重建</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 11 (NEW FIELD-TESTED TUNING!) ==================== -->
+        <section id="s11" class="doc-section">
+          <div class="section-head">
+            <span class="section-num">11</span>
+            <h2>真机实测基准与 10 大实战踩坑微调实录</h2>
+          </div>
+
+          <p>
+            本章节完整记录我们在 <strong>MacBook Pro (Apple M4 Max · 36GB · macOS 27.2.1 · Obsidian 桌面版 · OneDrive 同步盘)</strong> 上从零开发、联调到实录验收的全部真实数据与踩坑修复细节。后续他人复现时直接对照本节，可一次性避开所有隐蔽工程陷阱。
+          </p>
+
+          <h3>11.1 M4 Max 真机实测性能基准（2026-12-25 实录）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>实测项目</th>
+                  <th>实测结果</th>
+                  <th>验收说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>纯离线冷启动耗时</strong></td>
+                  <td><code>Qwen3-ASR-1.7B-6bit</code> <strong>1.47s</strong> · <code>Qwen3-8B-4bit</code> <strong>0.72s</strong></td>
+                  <td>前置 <code>HF_HUB_OFFLINE=1</code> 后实现零网络开销秒级冷启</td>
+                </tr>
+                <tr>
+                  <td><strong>本地实时语音转写速度</strong></td>
+                  <td>11.46s 含口语赘词中英混杂语音 → <strong>2.41s</strong>（~5x 实时）</td>
+                  <td>真实 7 句 Obsidian 现场试录实现 100% 逐句实时落盘</td>
+                </tr>
+                <tr>
+                  <td><strong>3D-Speaker CAM++ 声纹</strong></td>
+                  <td>192 维特征热提取 <strong>42.6 ms</strong>（ONNX CPU/ANE）</td>
+                  <td>与 Metal GPU 零争抢，实时标注发言人无感知延迟</td>
+                </tr>
+                <tr>
+                  <td><strong>本机 8B Diff-Only 顺滑 + 护栏</strong></td>
+                  <td>3 句混合批量耗时 <strong>2.72s</strong>（含中文数词 ITN + 错词修正）</td>
+                  <td>成功将专业词同音误识（如英文缩写/专名）与中文数词 ITN 精准修正；蓄意改写区间数字（如 <code>35–45 → 40</code>）被护栏严格拦截</td>
+                </tr>
+                <tr>
+                  <td><strong>专业词库防火墙扫描</strong></td>
+                  <td><strong>0.625 秒</strong>扫完 3,635 份文档（提速 <strong>765x</strong>）</td>
+                  <td>拦截 332 个噪声目录与 4,771 个代码/非文档文件，跳过云端占位符</td>
+                </tr>
+                <tr>
+                  <td><strong>零常驻按需唤醒与归零</strong></td>
+                  <td><code>voxvault up</code> <strong>1.1s</strong> 唤醒 · <code>voxvault down</code> <strong>0 进程 / 0 MB</strong></td>
+                  <td>停录封版耗时 0.6s，立即释放 <code>caffeinate</code> 与 8B 显存</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>11.2 10 大一线实战踩坑与微调细节（复用必读）</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>踩坑现象 / 隐患</th>
+                  <th>真实根因</th>
+                  <th>已落地的根治微调方案</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>01</strong></td>
+                  <td>模型已下载本地，冷启动却卡死 <strong>82 秒</strong></td>
+                  <td><code>huggingface_hub</code> 在首次 <code>import</code> 时固化离线标志，未前置 <code>HF_HUB_OFFLINE=1</code> 会连外网超时重试 2 次</td>
+                  <td>在 <code>voxvault/__init__.py</code> 最顶部与 <code>launchd</code> plist 同时写入 <code>HF_HUB_OFFLINE=1</code> &amp; <code>TRANSFORMERS_OFFLINE=1</code>，冷启直降至 <strong>1.47s / 0.72s</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>02</strong></td>
+                  <td>录音正常收音、CAM++ 正常触发，但 ASR 死活不出字</td>
+                  <td><code>gpu_lock</code> 误用了不可重入的 <code>threading.Lock()</code>，<code>transcribe()</code> 持锁内部调用 <code>self.load()</code> 造成自死锁</td>
+                  <td>全局统一改为可重入锁 <strong><code>threading.RLock()</code></strong>，并在 <code>_asr_loop</code> 启动瞬间预热加载 ASR</td>
+                </tr>
+                <tr>
+                  <td><strong>03</strong></td>
+                  <td>在 Obsidian 按 <kbd>⌘⌥⇧R</kbd> 毫无反应</td>
+                  <td>macOS 下 <code>Option+Shift+R</code> 会产生字符 <code>‰</code>；Obsidian <code>Keymap</code> 要求单字母热键必须大写，且中文/豆包输入法会拦截修饰键</td>
+                  <td>① <code>addCommand</code> 全用大写键名 <code>R/S/P/M/G</code>；② 捕获阶段监听 <code>window</code> 物理键码 <code>evt.code === "KeyR"</code> + 250ms 防抖去重</td>
+                </tr>
+                <tr>
+                  <td><strong>04</strong></td>
+                  <td>后台其实已经转出字，但主笔记里没直接看到</td>
+                  <td>Obsidian 源码模式（Source Mode）不会自动展开 <code>![[伴生逐字稿]]</code> 嵌入块</td>
+                  <td>开录瞬间自动调用 <code>workspace.getLeaf("split", "vertical")</code> 以 <code>{ active: false }</code> 在<strong>右侧分屏打开逐字稿</strong>，不抢光标且任何模式立即可见</td>
+                </tr>
+                <tr>
+                  <td><strong>05</strong></td>
+                  <td><code>mlx-audio</code> 传 <code>context</code> 热词未生效</td>
+                  <td>经 <code>inspect.signature(model.generate)</code> 实测，<code>mlx-audio 0.6.x</code> 的 <code>Qwen3-ASR</code> 热词参数名实为 <strong><code>hotwords</code></strong></td>
+                  <td>在 <code>asr_engine.py</code> 按 <code>hotwords → context → initial_prompt → prompt</code> 顺序自动探测注入</td>
+                </tr>
+                <tr>
+                  <td><strong>06</strong></td>
+                  <td>系统开启 SOCKS5 / HTTP 代理软件时下载报错 / 插件 503</td>
+                  <td><code>httpx2/huggingface_hub</code> 缺 <code>socksio</code> 报错；Obsidian 内置 <code>fetch</code> 会被系统代理劫持本地回环</td>
+                  <td>依赖强制加入 <code>httpx[socks]</code> + <code>socksio</code>；Obsidian 插件改用 Node 原生 <code>http.request</code> 直连 <code>127.0.0.1</code></td>
+                </tr>
+                <tr>
+                  <td><strong>07</strong></td>
+                  <td>扫描 OneDrive 云同步资料目录耗时近 <strong>8 分钟</strong></td>
+                  <td>对 3,635 份文件逐个读字节算 SHA-256，触发 OneDrive 按需文件（Files-On-Demand）云端下载</td>
+                  <td>改用 <code>(st_size, st_mtime)</code> 元数据指纹 + 跳过云端未落盘占位符（<code>st_blocks == 0</code>），扫描骤降至 <strong>0.625 秒</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>08</strong></td>
+                  <td>Swift 抓系统音频编译报错或无权录出全零静音</td>
+                  <td><code>AudioBuffer</code> 字段名是 <code>mDataByteSize</code>（非 <code>mByteSize</code>）；缺少内嵌 <code>Info.plist</code> 时 macOS TCC 不弹窗</td>
+                  <td>修正字段名，并用 <code>-Xlinker -sectcreate __TEXT __info_plist</code> 内嵌 <code>NSAudioCaptureUsageDescription</code></td>
+                </tr>
+                <tr>
+                  <td><strong>09</strong></td>
+                  <td>本机 8B 把中文口述数词（如“一点五”、“三十五”）规范为数字时被护栏误杀</td>
+                  <td>朴素正则未正确解析中文数词的十/百/千/点进位（把“三十五”拆成“305”）</td>
+                  <td>在 <code>fast_path_and_guard.py</code> 内置中文数词解析器，让正常口语 ITN 顺利放行，同时继续 100% 拦截数字篡改</td>
+                </tr>
+                <tr>
+                  <td><strong>10</strong></td>
+                  <td>Electron 插件调用 <code>launchctl</code> 在部分权限环境偶发超时</td>
+                  <td>极少数 macOS 环境下沙箱/会话域差异可能导致 <code>launchctl kickstart</code> 未及时就绪</td>
+                  <td><code>daemon_launcher.ts</code> 实现双保险：优先 <code>launchctl kickstart</code>，3s 未就绪自动降级 <code>spawn(..., { detached: true }).unref()</code> 独立拉起，并写 <code>plugin.log</code> 便于排查</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="doc-footer">
+          <div>VoxVault v3.1（通用公开版）架构部署与操作手册 · 零常驻按需自举 · 多说话人实时分离 · 100% 本机忠实顺滑</div>
+          <div>版本 v3.1 Universal · 2026-12-26 脱敏通用版 · 适用于各行业办公与学习听课场景</div>
+        </footer>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function copyCode(btn) {
+      const code = btn.closest('.code-block').querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = '✓ 已复制';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = prev; btn.classList.remove('copied'); }, 1800);
+      });
+    }
+
+    document.querySelectorAll('.tabs').forEach(group => {
+      const btns = group.querySelectorAll('.tab-btn');
+      const panels = group.querySelectorAll('.tab-panel');
+      btns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          btns.forEach(b => b.classList.toggle('active', b === btn));
+          panels.forEach(p => p.classList.toggle('active', p.id === target));
+        });
+      });
+    });
+
+    const STORAGE_KEY = 'voxvault_public_qa_checklist_v31';
+    const checkboxes = document.querySelectorAll('#qa-checklist input[type="checkbox"]');
+    const counterEl = document.getElementById('check-counter');
+    const progressEl = document.getElementById('check-progress');
+
+    function syncChecklistUI() {
+      let done = 0;
+      const state = {};
+      checkboxes.forEach(cb => {
+        const checked = cb.checked;
+        state[cb.dataset.id] = checked;
+        cb.closest('.check-item').classList.toggle('done', checked);
+        if (checked) done++;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      counterEl.textContent = `已完成 ${done} / ${checkboxes.length}`;
+      progressEl.style.width = `${(done / checkboxes.length) * 100}%`;
+    }
+
+    function loadChecklist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        checkboxes.forEach(cb => { if (saved[cb.dataset.id]) cb.checked = true; });
+      } catch (e) {}
+      syncChecklistUI();
+    }
+
+    function resetChecklist() {
+      checkboxes.forEach(cb => (cb.checked = false));
+      syncChecklistUI();
+    }
+
+    checkboxes.forEach(cb => cb.addEventListener('change', syncChecklistUI));
+    loadChecklist();
+
+    const sections = document.querySelectorAll('section.doc-section');
+    const tocLinks = document.querySelectorAll('.toc-list a');
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('id');
+          tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === `#${id}`));
+        }
+      });
+    }, { rootMargin: '-18% 0px -70% 0px', threshold: 0.01 });
+    sections.forEach(sec => observer.observe(sec));
+
+    tocLinks.forEach(a => a.addEventListener('click', () => {
+      document.getElementById('sidebar').classList.remove('open');
+    }));
+  </script>
+</body>
+</html>
