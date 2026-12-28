@@ -70,7 +70,19 @@ def route_session_hotwords(
             for t in terms[:10]:
                 _add(t, max_hotwords)
 
-    context_str = "关键专业术语：" + "、".join(selected) if selected else ""
+    # Keep ASR hotwords compact (<=50 clean terms, no prose prefix & no raw YYYYMMDD filename)
+    # so Qwen3-ASR never echoes back a giant prompt during pauses. Full `selected` (<=120) still feeds Qwen3-8B.
+    import re
+    asr_terms = []
+    for w in selected:
+        cleaned = re.sub(r"^\d{8}[_\-\s]*", "", w).strip()
+        if not cleaned or len(cleaned) > 18 or cleaned.endswith("-"):
+            continue
+        if cleaned not in asr_terms:
+            asr_terms.append(cleaned)
+        if len(asr_terms) >= 50:
+            break
+    context_str = "、".join(asr_terms) if asr_terms else ""
     return SessionHotwordPack(
         matched_sectors=matched_sectors,
         hotwords=selected,

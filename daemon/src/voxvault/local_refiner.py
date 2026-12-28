@@ -154,6 +154,21 @@ class LocalRefinerEngine:
         if not batch_items:
             return {}
 
+        # Pre-filter malformed/oversized ASR chunks (>400 chars or comma char-spam) so 8B never stalls
+        results: dict[str, tuple[str, str]] = {}
+        safe_items: list[dict[str, str]] = []
+        for item in batch_items:
+            txt = item.get("text", "")
+            sep_cnt = txt.count("，") + txt.count(",")
+            if len(txt) > 400 or (sep_cnt >= 12 and (len(txt) / max(sep_cnt, 1)) < 3.5) or "关键术语" in txt.replace("，", "").replace(",", ""):
+                logger.warning("Skipping malformed/oversized utterance %s before 8B (%d chars)", item["id"], len(txt))
+                results[item["id"]] = (txt, "guard_fallback")
+            else:
+                safe_items.append(item)
+        if not safe_items:
+            return results
+        batch_items = safe_items
+
         raw_map = {item["id"]: item["text"] for item in batch_items}
         t0 = time.monotonic()
 
@@ -195,7 +210,6 @@ class LocalRefinerEngine:
             except Exception as exc:
                 logger.warning("Failed parsing local refiner JSON: %s", exc)
 
-        results: dict[str, tuple[str, str]] = {}
         by_id = {str(x.get("id", "")): x for x in parsed}
 
         for uid, raw_text in raw_map.items():

@@ -196,11 +196,24 @@ class SpeakerDiarizer:
         records: list[tuple[str, str, str, float, float, Optional[np.ndarray]]],
         audio_mode: str,
     ) -> dict[str, str]:
-        """Layer 3: Post-session global agglomerative re-clustering (<2s) to merge early split clusters."""
+        """Layer 3: Post-session global agglomerative re-clustering (<2s) to merge early split clusters.
+
+        Smart in-person fallback: if audio_mode is 'dual_track' but the system audio track received
+        virtually no remote speech (<5 utterances), this was an in-person room meeting recorded over
+        the single mic — automatically cluster the mic track instead of stamping every line as ME.
+        """
+        sys_count = sum(1 for (_u, track, _s, _st, _en, vec) in records if track == "sys" and vec is not None)
+        include_mic = (audio_mode != "dual_track") or (sys_count < 5)
+        if audio_mode == "dual_track" and include_mic:
+            logger.info(
+                "Detected in-person session in dual_track mode (sys_utts=%d < 5); enabling global mic-track speaker re-clustering.",
+                sys_count,
+            )
+
         valid = [
             (utt_id, track, spk, vec)
             for (utt_id, track, spk, _s, _e, vec) in records
-            if vec is not None and not (audio_mode == "dual_track" and track == "mic")
+            if vec is not None and (include_mic or track != "mic")
         ]
         if len(valid) < 4:
             return {}
@@ -230,16 +243,32 @@ class SpeakerDiarizer:
             )
             labels = clustering.fit_predict(mat)
 
-            # Canonicalize labels by order of first appearance -> SPK_A, SPK_B, ...
+            # Build centroids for clusters with >=3 utterances (prevents noise/short-cough clusters)
+            unique_lbls, counts = np.unique(labels, return_counts=True)
+            major_lbls = [int(u) for u, c in sorted(zip(unique_lbls, counts), key=lambda x: -x[1]) if c >= 3]
+            if not major_lbls:
+                major_lbls = [int(u) for u, _c in sorted(zip(unique_lbls, counts), key=lambda x: -x[1])[:1]]
+
+            centroids = {
+                lbl: _l2_normalize(mat[labels == lbl].mean(axis=0))
+                for lbl in major_lbls
+            }
+
+            # Reassign every utterance to nearest major centroid and order SPK_A, SPK_B... by first appearance
+            assigned_raw: list[tuple[str, int]] = []
+            for (utt_id, vec) in rem_items:
+                best_lbl = max(centroids.keys(), key=lambda k: _cosine(vec, centroids[k]))
+                assigned_raw.append((utt_id, best_lbl))
+
             canon_map: dict[int, str] = {}
             idx = 0
-            for (utt_id, _vec), raw_lbl in zip(rem_items, labels):
-                lbl_int = int(raw_lbl)
-                if lbl_int not in canon_map:
+            for utt_id, raw_lbl in assigned_raw:
+                if raw_lbl not in canon_map:
                     letter = chr(ord("A") + (idx % 26))
-                    canon_map[lbl_int] = f"SPK_{letter}"
+                    suffix = "" if idx < 26 else str(idx // 26)
+                    canon_map[raw_lbl] = f"SPK_{letter}{suffix}"
                     idx += 1
-                updates[utt_id] = canon_map[lbl_int]
+                updates[utt_id] = canon_map[raw_lbl]
             logger.info("Post-session global re-clustering resolved %d speakers across %d utterances", idx, len(rem_items))
         except Exception as exc:
             logger.warning("Global re-clustering skipped: %s", exc)

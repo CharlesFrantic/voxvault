@@ -157,6 +157,30 @@ class LocalASREngine:
                         if lps:
                             avg_logprob = sum(lps) / len(lps)
 
+            # Guard against Qwen3-ASR hallucinating / echoing back hotwords prompt during silence/noise
+            if text:
+                compact_txt = text.replace("，", "").replace(",", "").replace(" ", "").replace("：", "").replace(":", "")
+                duration_sec = max(0.5, pcm_f32.size / float(sample_rate))
+                # 1. Explicit hotwords prefix echo
+                if context_hotwords:
+                    compact_ctx = context_hotwords[:28].replace("，", "").replace(",", "").replace(" ", "").replace("：", "").replace(":", "")
+                    if "关键专业术语" in compact_txt or "关键术语" in compact_txt:
+                        logger.info("Filtered ASR hotwords-prefix echo (%d chars)", len(text))
+                        text = ""
+                    elif compact_ctx and len(compact_ctx) >= 6 and compact_txt.startswith(compact_ctx[:8]):
+                        logger.info("Filtered ASR prompt-echo hallucination (%d chars)", len(text))
+                        text = ""
+                # 2. Comma-separated single-character spam (e.g. "K, u, b, e, ..." or single CJK chars split by commas)
+                if text:
+                    sep_cnt = text.count("，") + text.count(",")
+                    if sep_cnt >= 12 and (len(text) / max(sep_cnt, 1)) < 3.5:
+                        logger.info("Filtered ASR char-spam hallucination (%d chars, %d commas)", len(text), sep_cnt)
+                        text = ""
+                # 3. Physically impossible runaway output (>14 chars/sec and >180 chars)
+                if text and len(text) > 180 and (len(text) / duration_sec) > 14.0:
+                    logger.info("Filtered ASR runaway hallucination (%d chars in %.1fs)", len(text), duration_sec)
+                    text = ""
+
             self._calls += 1
             if self._calls % 10 == 0:
                 try:
